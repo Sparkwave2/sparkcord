@@ -2,6 +2,7 @@
 
 import GuildAuditLogTab from '@app/features/guild/components/modals/guild_tabs/GuildAuditLogTab';
 import GuildBansTab from '@app/features/guild/components/modals/guild_tabs/GuildBansTab';
+import GuildDiscordTab from '@app/features/guild/components/modals/guild_tabs/GuildDiscordTab';
 import GuildDiscoveryTab from '@app/features/guild/components/modals/guild_tabs/GuildDiscoveryTab';
 import GuildEmojiTab from '@app/features/guild/components/modals/guild_tabs/GuildEmojiTab';
 import GuildInvitesTab from '@app/features/guild/components/modals/guild_tabs/GuildInvitesTab';
@@ -30,6 +31,7 @@ const GUILD_SETTINGS_TAB_COMPONENTS: Record<GuildSettingsTabType, GuildSettingsT
 	discovery: GuildDiscoveryTab,
 	vanity_url: GuildVanityURLTab,
 	webhooks: GuildWebhooksTab,
+	discord: GuildDiscordTab,
 	members: EmptyGuildSettingsTab,
 	invites: GuildInvitesTab,
 	bans: GuildBansTab,

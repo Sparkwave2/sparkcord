@@ -286,6 +286,13 @@ export const Endpoints = {
 	SPARKCORD_PLATFORM: (platform: string) => `/sparkcord/platform/${platform}`,
 	SPARKCORD_PLATFORMS_QUERY: '/sparkcord/platforms/query',
 	SPARKCORD_SLUG: '/sparkcord/slug',
+	DISCORD_BRIDGE: (guildId: string) => `/guilds/${guildId}/discord-bridge`,
+	DISCORD_BRIDGE_RECONNECT: (guildId: string) => `/guilds/${guildId}/discord-bridge/reconnect`,
+	DISCORD_BRIDGE_LINKS: (guildId: string) => `/guilds/${guildId}/discord-bridge/links`,
+	DISCORD_BRIDGE_LINK: (guildId: string, channelId: string) => `/guilds/${guildId}/discord-bridge/links/${channelId}`,
+	DISCORD_BRIDGE_CHANNELS: (guildId: string) => `/guilds/${guildId}/discord-bridge/channels`,
+	DISCORD_BRIDGE_PEOPLE: (guildId: string, channelId: string) =>
+		`/guilds/${guildId}/discord-bridge/channels/${channelId}/people`,
 	SPARKCORD_STREAM_CONNECTION: '/sparkcord/stream/connection',
 	SPARKCORD_STREAM_MESSAGES: '/sparkcord/stream/messages',
 	SPARKCORD_STREAM_MESSAGE: (messageId: string) => `/sparkcord/stream/messages/${messageId}`,

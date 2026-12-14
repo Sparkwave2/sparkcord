@@ -4909,6 +4909,10 @@ msgstr "Címke hozzáadása"
 msgid "Add tags"
 msgstr "Címkék hozzáadása"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Add the bot to a server"
+msgstr ""
+
 #. Row description for "Import library" in Settings > Themes.
 #: src/features/theme_settings/components/ShareAndBackUpSection.tsx
 msgid "Add themes and assets from a library file."
@@ -7969,6 +7973,7 @@ msgid "Bot scope requested"
 msgstr "„bot” hatókör kérve"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Bot token"
 msgstr "Bottoken"
@@ -8893,6 +8898,10 @@ msgstr "Háttér módosítása"
 msgid "Change banner"
 msgstr "Borítókép módosítása"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Change bot"
+msgstr ""
+
 #. Title of the modal where the user picks a community chat embed background source. Keep it concise. Keep the tone plain and specific.
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildEmbedSplashUploadField.tsx
 msgid "Change chat embed background"
@@ -9609,6 +9618,7 @@ msgid "Chat keybinds"
 msgstr "Csevegési billentyűparancsok"
 
 #. Button on Linux that checks again whether the desktop offers system-wide shortcuts, for example after the desktop service started. Keep it short.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/user/components/modals/tabs/components/SystemShortcutsSection.tsx
 msgid "Check again"
 msgstr "Újraellenőrzés"
@@ -11561,6 +11571,7 @@ msgid "Conflicts with {conflictLabel}"
 msgstr "Ütközik a(z) {conflictLabel} billentyűkombinációval"
 
 #. Button in account settings that connects the account to single sign-on.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/user/components/modals/tabs/account_security_tab/SsoConnectRow.tsx
 msgid "Connect"
 msgstr "Összekapcsolás"
@@ -11573,6 +11584,10 @@ msgstr "Csatlakoztass egy kamerát, és próbáld újra."
 #: src/features/voice/components/modals/screen_share_picker_modal/useDeviceEmptyStateCopy.ts
 msgid "Connect a camera or virtual capture device, then try again."
 msgstr "Csatlakoztass egy kamerát vagy virtuális rögzítőeszközt, majd próbáld újra."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Connect a Discord bot"
+msgstr ""
 
 #: src/features/voice/components/modals/ScreenSharePickerModal.tsx
 msgid "Connect a display, then try again."
@@ -11609,6 +11624,10 @@ msgstr "csatlakoztatva"
 msgid "Connected to call"
 msgstr "Híváshoz csatlakoztatva"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Connected to Discord"
+msgstr ""
+
 #. Section header in the mobile voice-channel lobby when connected. Groups in-call controls.
 #: src/features/voice/components/bottomsheets/VoiceLobbyBottomSheet.tsx
 msgid "Connected to voice"
@@ -11623,6 +11642,10 @@ msgstr "Egyszeri bejelentkezés összekapcsolása…"
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
 msgid "Connecting to {domain}…"
 msgstr "Csatlakozás a(z) {domain} szolgáltatáshoz…"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Connecting to Discord…"
+msgstr ""
 
 #: src/features/p2p/P2PShareCard.tsx
 msgid "Connecting to the sender…"
@@ -15763,6 +15786,20 @@ msgstr "Kapcsolat megszakadt"
 msgctxt "voice-connection-status"
 msgid "Disconnected"
 msgstr "Kapcsolat bontva"
+
+#. Community settings tab for the bridge to Discord servers.
+#: src/features/user/components/settings_utils/GuildSettingsConstants.ts
+msgctxt "community-settings-tab"
+msgid "Discord"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Discord bridge"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Discord doesn't accept this token. Copy it again from the bot's page."
+msgstr ""
 
 #. Short label in the bot profile section. Keep it concise.
 #: src/features/user/components/modals/tabs/applications_tab/application_detail/BotProfileSection.tsx
@@ -21069,6 +21106,10 @@ msgstr "Segíts a(z) {PRODUCT_NAME} fordításában a saját nyelvedre itt: <0>{
 msgid "Helpers"
 msgstr ""
 
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "Here"
+msgstr ""
+
 #. Settings search synonym. Codec name; keep literal. Used to match this term in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/VoiceVideoIndex.ts
 msgid "HEVC"
@@ -23550,6 +23591,10 @@ msgstr "Futtatás folytatása"
 msgid "Keep subscription"
 msgstr "Előfizetés megtartása"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Keep the current bot"
+msgstr ""
+
 #. Error under the "Quote on the wall" field when the quote has a line break.
 #: src/features/premium/components/operator_pass/OperatorPassWallQuoteField.tsx
 msgid "Keep the quote on one line."
@@ -24231,6 +24276,7 @@ msgstr "link"
 #: src/features/favorites/components/FavoritesMessages.ts
 #: src/features/favorites/utils/FavoriteAutofill.ts
 #: src/features/gift/utils/GiftLinkExport.ts
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/search/components/search/HasFilterSheet.tsx
 msgid "Link"
 msgstr "Link"
@@ -24387,6 +24433,11 @@ msgstr "Kapcsolt fiókok"
 msgid "Linked devices"
 msgstr "Összekapcsolt eszközök"
 
+#. placeholder {0}: link.server
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "Linked to {0}"
+msgstr ""
+
 #. Shown for a linked theme while the app is still checking its CSS file, or when this version of the desktop app cannot follow file changes. {path} is the full path of the CSS file on disk.
 #: src/features/theme_settings/utils/LinkedThemeFile.ts
 msgid "Linked to {path}."
@@ -24396,6 +24447,20 @@ msgstr "Összekapcsolva ezzel: {path}."
 #: src/features/theme_settings/utils/LinkedThemeFile.ts
 msgid "Linked to {path}. Edit the file in any editor and saved changes apply here right away."
 msgstr "Összekapcsolva ezzel: {path}. Szerkeszd a fájlt bármelyik szerkesztőben, és a mentett módosítások azonnal érvényesülnek itt."
+
+#. placeholder {0}: link.channel
+#. placeholder {1}: link.server
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "Linked to #{0} on {1}"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Linked to #{linkedName} here"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Linked to a channel you can't see"
+msgstr ""
 
 #. Shown under a theme in Settings > Themes that is linked to a CSS file on disk and updates live.
 #: src/features/theme_settings/utils/LinkedThemeFile.ts
@@ -25486,6 +25551,7 @@ msgstr "tag"
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/app/components/dialogs/shared/AddOverridePopout.tsx
 #: src/features/channel/components/bottomsheets/ChannelDetailsBottomSheet.tsx
+#: src/features/discord_bridge/DiscordPeopleList.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Members"
@@ -26156,6 +26222,10 @@ msgstr "Ablak minimalizálása"
 #: src/features/voice/utils/VoiceSharedMessageDescriptors.ts
 msgid "Mirror camera"
 msgstr "Kamera tükrözése"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Mirrors channels of a Discord server into this community. What people write on either side shows up on the other with their own name and picture. Edits, deleted messages, replies and files follow along."
+msgstr ""
 
 #. Short heading in the keyboard shortcuts cheatsheet.
 #. Short label in the keybinds tab. Keep it concise.
@@ -27284,6 +27354,10 @@ msgstr "Új hangeszköz észlelve!"
 #: src/features/expressions/components/modals/CreateFavoriteCategoryModal.tsx
 msgid "New category"
 msgstr "Új kategória"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "New channel"
+msgstr ""
 
 #. Short confirmation button label in advanced settings.
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedChatControls.tsx
@@ -28835,6 +28909,10 @@ msgstr "Kattintásra"
 msgid "On disk"
 msgstr "A lemezen"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "On its Bot page, turn on all three Privileged Gateway Intents: Presence, Server Members and Message Content."
+msgstr ""
+
 #. Announced by screen readers in the code editor of the quick CSS editor. Followed by a line number.
 #: src/features/theme_settings/editor/EditorPhrases.ts
 msgctxt "code-editor"
@@ -29723,6 +29801,10 @@ msgstr "Sablon JSON-jának megnyitása"
 #: src/features/auth/flow/HandoffApprovalFlow.tsx
 msgid "Open the {PRODUCT_NAME} app you're signing in to, select \"Signing in on another device?\" and type the code it shows here. Only enter a code from a device you control."
 msgstr "Nyisd meg a(z) {PRODUCT_NAME} alkalmazást, amelybe bejelentkezel, válaszd a „Bejelentkezel egy másik eszközön?” lehetőséget, és írd be ide az általa mutatott kódot. Csak olyan kódot adj meg, amelyik egy általad felügyelt eszközről származik."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Open the <0>Discord Developer Portal</0> and make a new application."
+msgstr ""
 
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #: src/features/input/state/input_keybind/shared.ts
@@ -31760,6 +31842,10 @@ msgstr "Tartsd lenyomva bármely médiát, majd koppints a Hozzáadás a kedvenc
 msgid "Press Continue to use your passkey."
 msgstr "Nyomd meg a „Folytatás” gombot a jelszókulcsod használatához."
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Press Reset Token there, copy the token, and paste it here."
+msgstr ""
+
 #. Label in the channel and chat message reactions.
 #: src/features/channel/components/MessageReactions.tsx
 msgid "press to add reaction"
@@ -33302,6 +33388,7 @@ msgstr "Ablakméret és -pozíció megjegyzése"
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildEmbedSplashUploadField.tsx
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildIconUploadField.tsx
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildInviteSplashUploadField.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/guild/components/modals/guild_tabs/GuildVanityURLTab.tsx
 #: src/features/p2p/P2PShareCard.tsx
 #: src/features/ui/action_menu/GroupDMContextMenu.tsx
@@ -36856,6 +36943,10 @@ msgstr "Sorrendben küldés"
 msgid "Serve the token file"
 msgstr "Tokenfájl kiszolgálása"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Servers"
+msgstr ""
+
 #. Developer / debug surface — keep terse and technical. Label in the developer Nagbar controls panel for the service incident banner.
 #: src/features/devtools/components/NagbarControls.ts
 msgid "Service incident nagbar"
@@ -39231,6 +39322,7 @@ msgstr "Hiba történt. Próbáld újra később."
 
 #. Inline error in the web deep-link prompt when opening the desktop app fails.
 #: src/features/auth/flow/DesktopDeepLinkPrompt.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 msgid "Something went wrong. Try again."
 msgstr "Hiba történt. Próbáld újra."
 
@@ -41358,6 +41450,10 @@ msgstr "Ez a válasz elérte a szavazás szavazatkorlátját."
 msgid "That answer isn't part of this poll."
 msgstr "Ez a válasz nem része ennek a szavazásnak."
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "That channel is already linked."
+msgstr ""
+
 #. Error in the browser when a code typed from the app is not found. instanceHost is the server the browser checked, such as api.fluxer.app. productName is the app name, such as Fluxer.
 #: src/features/auth/flow/auth_login_core/useDesktopHandoffFlow.ts
 msgid "That code is not valid on {instanceHost}. Check the code in the {productName} app and try again."
@@ -41520,6 +41616,10 @@ msgstr "A kitiltásnak ekkor kellett volna lejárnia: {date}"
 msgid "The block ends on {date}."
 msgstr "A letiltás vége: {date}."
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The bot can't see any text channels here."
+msgstr ""
+
 #: src/features/auth/components/pages/oauth_authorize_page/OAuthSuccessState.tsx
 msgid "The bot has been added to <0>{destinationName}</0>."
 msgstr "A bot hozzáadva ide: <0>{destinationName}</0>."
@@ -41527,6 +41627,14 @@ msgstr "A bot hozzáadva ide: <0>{destinationName}</0>."
 #: src/features/auth/components/pages/oauth_authorize_page/OAuthSuccessState.tsx
 msgid "The bot has been added."
 msgstr "A bot hozzáadva."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The bot isn't in any Discord server yet. Adding it needs Manage Server there. The server appears here by itself."
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The bot needs the \"Manage Webhooks\" permission in that Discord channel."
+msgstr ""
 
 #. Status shown when a device preview has not released the camera before the bounded handoff deadline.
 #: src/features/voice/components/modals/ScreenSharePickerModal.tsx
@@ -41714,6 +41822,10 @@ msgstr "A közösségedben leggyakrabban használt nyelv. Ezzel szűrhetők a ta
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
 msgid "The large image next to the sign-in form, which is always dark. On a phone it only shows next to the name, when there is no wordmark and the product name is not Fluxer. Use a square or wide PNG or SVG in light colors with a transparent background, at least 256 pixels tall and up to {size}."
 msgstr "A nagy kép a bejelentkezési űrlap mellett, amely mindig sötét. Telefonon csak a név mellett jelenik meg, ha nincs szójel, és a termék neve nem Fluxer. Használj négyzetes vagy széles, világos színű, átlátszó hátterű PNG- vagy SVG-fájlt, legalább 256 képpont magasat és legfeljebb {size} méretűt."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The last message couldn't be copied."
+msgstr ""
 
 #. Error modal body shown when revoking an invite fails; warns the user that the link may still be live.
 #. Error modal body shown when revoking an invite fails; warns the user that the link may still be live.
@@ -41960,6 +42072,10 @@ msgstr "A rendszer eltávolította a(z) {role} szerepkört a(z) {target} felhasz
 msgid "The tag, or leave blank to remove it."
 msgstr ""
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The token is stored encrypted on this server and is never shown again."
+msgstr ""
+
 #. Error under the stage topic field when the topic is empty or only spaces.
 #: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "The topic cannot be empty."
@@ -42023,6 +42139,10 @@ msgstr "Az üzenetküldő felhasználóneve."
 #: src/features/moderation/components/pages/ReportPage.tsx
 msgid "The verification code is invalid or expired."
 msgstr "Az ellenőrző kód érvénytelen vagy lejárt."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The webhook for this channel was deleted. Unlink it and link it again."
+msgstr ""
 
 #. Activity log detail under a deleted webhook, used when someone other than the member who deleted it had created it. {user} is the member who created the webhook, shown as a clickable user chip.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogInviteWebhookMessages.ts
@@ -43866,6 +43986,10 @@ msgstr "Az eltávolításához kapcsold ki a(z) {categoryName} kategóriában."
 msgid "To remove it, turn it off in the community settings."
 msgstr "Az eltávolításához kapcsold ki a közösség beállításaiban."
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "To show who is on Discord, turn on Presence Intent and Server Members Intent on the bot's page in the <0>Developer Portal</0>."
+msgstr ""
+
 #. Description of the account settings row for single sign-on in the desktop app, which cannot connect it. providerName is the provider name typed by the admin.
 #: src/features/user/components/modals/tabs/account_security_tab/SsoConnectRow.tsx
 msgid "To sign in to this account with {providerName}, connect it in the web app in a browser."
@@ -44371,6 +44495,7 @@ msgstr "Próbálj meg másra keresni."
 #: src/features/app/components/layout/app_layout/nagbars/ConnectionNagbar.tsx
 #: src/features/auth/flow/AuthRouteLoadError.tsx
 #: src/features/auth/flow/AuthRuntimeTargetBoundary.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/premium/components/modals/OperatorPassCheckoutModal.tsx
 #: src/features/stream/StreamPage.tsx
@@ -44611,6 +44736,10 @@ msgstr "Ha itt színt szeretnél választani, kapcsold ki a színes ikont az ér
 #: src/features/premium/components/operator_pass/OperatorPassVisionaryModal.tsx
 msgid "Turn on"
 msgstr "Bekapcsolás"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Turn on \"Message Content Intent\" on the bot's page first. Without it, Discord hides what people write."
+msgstr ""
 
 #. Permission description in the channel-scoped permissions editor for the Stream Video permission. Covers both the webcam and screen sharing.
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
@@ -45309,11 +45438,16 @@ msgstr "ismeretlen-szerepkör"
 #. Button that stops a theme following its CSS file on disk and turns it back into an editable copy.
 #. Button that stops a theme following its CSS file on disk and turns it back into an editable copy.
 #. Menu item in Settings > Themes that stops a theme following its CSS file on disk and turns it back into an editable copy.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/theme_settings/components/QuickCssFiles.tsx
 #: src/features/theme_settings/components/ThemeDetailsModal.tsx
 #: src/features/theme_settings/components/YourThemesSection.tsx
 msgid "Unlink"
 msgstr "Leválasztás"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Unlink everything?"
+msgstr ""
 
 #: src/features/channel/components/EmojiPicker.tsx
 #: src/features/channel/components/MobileEmojiPicker.tsx
@@ -48596,6 +48730,11 @@ msgstr "Ha eltávolítasz egy kedvencet, a másolata a mappában lévő Removed 
 msgid "When you type a colon and a word in the message box, matching favorites show up next to emojis."
 msgstr "Ha kettőspontot és egy szót írsz az üzenetmezőbe, az egyező kedvencek az emojik mellett jelennek meg."
 
+#. placeholder {0}: channel.name
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Where #{0} goes"
+msgstr ""
+
 #. Empty state body in the friends list when the user has no friends. Tone can be friendly and playful.
 #: src/features/channel/components/friends/views/FriendsList.tsx
 msgid "Where we're going, we need more friends."
@@ -48719,6 +48858,10 @@ msgstr "Hűha, ez sok lesz"
 msgctxt "code-editor"
 msgid "Whole word"
 msgstr "Teljes szó"
+
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "Whose members to show"
+msgstr ""
 
 #. Heading on the account restriction screen above the rule that was broken and the findings.
 #: src/features/auth/flow/AccountRestrictionScreen.tsx

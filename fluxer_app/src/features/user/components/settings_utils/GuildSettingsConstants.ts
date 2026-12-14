@@ -11,6 +11,7 @@ import {msg} from '@lingui/core/macro';
 import {
 	BookOpenIcon,
 	CompassIcon,
+	DiscordLogoIcon,
 	GearIcon,
 	HammerIcon,
 	LinkIcon,
@@ -97,6 +98,7 @@ export type GuildSettingsTabType =
 	| 'moderation'
 	| 'audit_log'
 	| 'webhooks'
+	| 'discord'
 	| 'vanity_url'
 	| 'discovery'
 	| 'members'
@@ -209,6 +211,17 @@ const GUILD_SETTINGS_TABS_DESCRIPTORS: Array<GuildSettingsTabDescriptor> = [
 		label: WEBHOOKS_DESCRIPTOR,
 		icon: WebhooksLogoIcon,
 		permission: Permissions.MANAGE_WEBHOOKS,
+	},
+	{
+		type: 'discord',
+		category: 'integrations',
+		label: msg({
+			message: 'Discord',
+			context: 'community-settings-tab',
+			comment: 'Community settings tab for the bridge to Discord servers.',
+		}),
+		icon: DiscordLogoIcon,
+		permission: Permissions.MANAGE_GUILD,
 	},
 	{
 		type: 'members',

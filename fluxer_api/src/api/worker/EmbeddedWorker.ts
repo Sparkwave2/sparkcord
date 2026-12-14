@@ -10,6 +10,7 @@ let starting: Promise<WorkerRuntime | null> | null = null;
 let stopping: Promise<void> | null = null;
 let runtime: WorkerRuntime | null = null;
 let cancelStart: () => void = () => {};
+let stopBridge: () => void = () => {};
 const startCancelled = new Promise<void>((resolve) => {
 	cancelStart = resolve;
 });
@@ -31,6 +32,10 @@ async function start(cores: number): Promise<WorkerRuntime | null> {
 	setWorkerDependencies(dependencies);
 	const started = await startWorkerRuntime({...jobs, dependencies, cores});
 	runtime = started;
+	// Sparkcord: the Discord bridge uses the worker's services.
+	const {discordBridge} = await import('@app/api/discord_bridge/DiscordBridge');
+	stopBridge = () => discordBridge.stop();
+	await discordBridge.start().catch((error) => Logger.error({error}, 'The Discord bridge did not start'));
 	Logger.info('Embedded worker started');
 	return started;
 }
@@ -46,6 +51,7 @@ export function stopEmbeddedWorker(): Promise<void> {
 		if (!starting) return;
 		const [result] = await Promise.allSettled([starting]);
 		runtime = null;
+		stopBridge();
 		if (result.status === 'fulfilled' && result.value) {
 			await result.value.stop();
 		}

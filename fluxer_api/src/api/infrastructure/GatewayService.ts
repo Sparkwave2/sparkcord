@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {tapGuildDispatch} from '@app/api/discord_bridge/BridgeTap';
 import type {ChannelID, GuildID, MessageID, RoleID, UserID} from '@app/api/BrandedTypes';
 import {createChannelID, createUserID} from '@app/api/BrandedTypes';
 import {SYSTEM_USER_ID} from '@app/api/constants/Core';
@@ -590,6 +591,7 @@ export class GatewayService {
 	}
 
 	async dispatchGuild({guildId, event, data}: DispatchGuildParams): Promise<void> {
+		tapGuildDispatch(guildId, event, data);
 		await this.call('guild.dispatch', {
 			guild_id: guildId.toString(),
 			event,
@@ -599,6 +601,7 @@ export class GatewayService {
 
 	async dispatchGuildMany({guildId, events}: DispatchGuildManyParams): Promise<void> {
 		if (events.length === 0) return;
+		for (const {event, data} of events) tapGuildDispatch(guildId, event, data);
 		await this.call('guild.dispatch_many', {
 			guild_id: guildId.toString(),
 			events,

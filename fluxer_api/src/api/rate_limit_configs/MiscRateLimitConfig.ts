@@ -100,6 +100,18 @@ export const MiscRateLimitConfigs = {
 		bucket: 'sparkcord:platform:write',
 		config: {limit: 30, windowMs: ms('1 minute')},
 	} as RouteRateLimitConfig,
+	SPARKCORD_BRIDGE_READ: {
+		bucket: 'sparkcord:bridge:read',
+		config: {limit: 60, windowMs: ms('1 minute')},
+	} as RouteRateLimitConfig,
+	SPARKCORD_BRIDGE_WRITE: {
+		bucket: 'sparkcord:bridge:write',
+		config: {limit: 10, windowMs: ms('1 minute')},
+	} as RouteRateLimitConfig,
+	SPARKCORD_BRIDGE_LINK: {
+		bucket: 'sparkcord:bridge:link',
+		config: {limit: 60, windowMs: ms('1 minute')},
+	} as RouteRateLimitConfig,
 	SPARKCORD_STREAM_SEND: {
 		bucket: 'sparkcord:stream:send',
 		config: {limit: 10, windowMs: ms('10 seconds')},

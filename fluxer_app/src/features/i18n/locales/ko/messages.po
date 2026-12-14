@@ -4909,6 +4909,10 @@ msgstr "태그 추가"
 msgid "Add tags"
 msgstr "태그 추가"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Add the bot to a server"
+msgstr ""
+
 #. Row description for "Import library" in Settings > Themes.
 #: src/features/theme_settings/components/ShareAndBackUpSection.tsx
 msgid "Add themes and assets from a library file."
@@ -7969,6 +7973,7 @@ msgid "Bot scope requested"
 msgstr "봇 범위 요청됨"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Bot token"
 msgstr "봇 토큰"
@@ -8893,6 +8898,10 @@ msgstr "배경 변경"
 msgid "Change banner"
 msgstr "배너 변경"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Change bot"
+msgstr ""
+
 #. Title of the modal where the user picks a community chat embed background source. Keep it concise. Keep the tone plain and specific.
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildEmbedSplashUploadField.tsx
 msgid "Change chat embed background"
@@ -9609,6 +9618,7 @@ msgid "Chat keybinds"
 msgstr "채팅 단축키"
 
 #. Button on Linux that checks again whether the desktop offers system-wide shortcuts, for example after the desktop service started. Keep it short.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/user/components/modals/tabs/components/SystemShortcutsSection.tsx
 msgid "Check again"
 msgstr "다시 확인"
@@ -11561,6 +11571,7 @@ msgid "Conflicts with {conflictLabel}"
 msgstr "{conflictLabel}과(와) 충돌"
 
 #. Button in account settings that connects the account to single sign-on.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/user/components/modals/tabs/account_security_tab/SsoConnectRow.tsx
 msgid "Connect"
 msgstr "연결"
@@ -11573,6 +11584,10 @@ msgstr "카메라를 연결하고 다시 시도하세요."
 #: src/features/voice/components/modals/screen_share_picker_modal/useDeviceEmptyStateCopy.ts
 msgid "Connect a camera or virtual capture device, then try again."
 msgstr "카메라 또는 가상 캡처 장치를 연결한 후 다시 시도하세요."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Connect a Discord bot"
+msgstr ""
 
 #: src/features/voice/components/modals/ScreenSharePickerModal.tsx
 msgid "Connect a display, then try again."
@@ -11609,6 +11624,10 @@ msgstr "연결됨"
 msgid "Connected to call"
 msgstr "통화 연결됨"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Connected to Discord"
+msgstr ""
+
 #. Section header in the mobile voice-channel lobby when connected. Groups in-call controls.
 #: src/features/voice/components/bottomsheets/VoiceLobbyBottomSheet.tsx
 msgid "Connected to voice"
@@ -11623,6 +11642,10 @@ msgstr "SSO 로그인 연결 중…"
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
 msgid "Connecting to {domain}…"
 msgstr "{domain}에 연결 중…"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Connecting to Discord…"
+msgstr ""
 
 #: src/features/p2p/P2PShareCard.tsx
 msgid "Connecting to the sender…"
@@ -15763,6 +15786,20 @@ msgstr "연결 끊김"
 msgctxt "voice-connection-status"
 msgid "Disconnected"
 msgstr "연결 끊김"
+
+#. Community settings tab for the bridge to Discord servers.
+#: src/features/user/components/settings_utils/GuildSettingsConstants.ts
+msgctxt "community-settings-tab"
+msgid "Discord"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Discord bridge"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Discord doesn't accept this token. Copy it again from the bot's page."
+msgstr ""
 
 #. Short label in the bot profile section. Keep it concise.
 #: src/features/user/components/modals/tabs/applications_tab/application_detail/BotProfileSection.tsx
@@ -21069,6 +21106,10 @@ msgstr "<0>{I18N_WEBLATE_DOMAIN}</0>에서 {PRODUCT_NAME}을(를) 여러분의 �
 msgid "Helpers"
 msgstr ""
 
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "Here"
+msgstr ""
+
 #. Settings search synonym. Codec name; keep literal. Used to match this term in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/VoiceVideoIndex.ts
 msgid "HEVC"
@@ -23550,6 +23591,10 @@ msgstr "계속 실행"
 msgid "Keep subscription"
 msgstr "구독 유지"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Keep the current bot"
+msgstr ""
+
 #. Error under the "Quote on the wall" field when the quote has a line break.
 #: src/features/premium/components/operator_pass/OperatorPassWallQuoteField.tsx
 msgid "Keep the quote on one line."
@@ -24231,6 +24276,7 @@ msgstr "링크"
 #: src/features/favorites/components/FavoritesMessages.ts
 #: src/features/favorites/utils/FavoriteAutofill.ts
 #: src/features/gift/utils/GiftLinkExport.ts
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/search/components/search/HasFilterSheet.tsx
 msgid "Link"
 msgstr "링크"
@@ -24387,6 +24433,11 @@ msgstr "연결된 계정"
 msgid "Linked devices"
 msgstr "연결된 기기"
 
+#. placeholder {0}: link.server
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "Linked to {0}"
+msgstr ""
+
 #. Shown for a linked theme while the app is still checking its CSS file, or when this version of the desktop app cannot follow file changes. {path} is the full path of the CSS file on disk.
 #: src/features/theme_settings/utils/LinkedThemeFile.ts
 msgid "Linked to {path}."
@@ -24396,6 +24447,20 @@ msgstr "{path}에 연결됨."
 #: src/features/theme_settings/utils/LinkedThemeFile.ts
 msgid "Linked to {path}. Edit the file in any editor and saved changes apply here right away."
 msgstr "{path}에 연결됨. 아무 편집기에서나 파일을 편집하고 저장하면 변경 사항이 여기에 바로 적용됩니다."
+
+#. placeholder {0}: link.channel
+#. placeholder {1}: link.server
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "Linked to #{0} on {1}"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Linked to #{linkedName} here"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Linked to a channel you can't see"
+msgstr ""
 
 #. Shown under a theme in Settings > Themes that is linked to a CSS file on disk and updates live.
 #: src/features/theme_settings/utils/LinkedThemeFile.ts
@@ -25486,6 +25551,7 @@ msgstr "멤버"
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/app/components/dialogs/shared/AddOverridePopout.tsx
 #: src/features/channel/components/bottomsheets/ChannelDetailsBottomSheet.tsx
+#: src/features/discord_bridge/DiscordPeopleList.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Members"
@@ -26156,6 +26222,10 @@ msgstr "창 최소화"
 #: src/features/voice/utils/VoiceSharedMessageDescriptors.ts
 msgid "Mirror camera"
 msgstr "카메라 좌우 반전"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Mirrors channels of a Discord server into this community. What people write on either side shows up on the other with their own name and picture. Edits, deleted messages, replies and files follow along."
+msgstr ""
 
 #. Short heading in the keyboard shortcuts cheatsheet.
 #. Short label in the keybinds tab. Keep it concise.
@@ -27284,6 +27354,10 @@ msgstr "새 오디오 기기가 감지되었습니다!"
 #: src/features/expressions/components/modals/CreateFavoriteCategoryModal.tsx
 msgid "New category"
 msgstr "새 카테고리"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "New channel"
+msgstr ""
 
 #. Short confirmation button label in advanced settings.
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedChatControls.tsx
@@ -28835,6 +28909,10 @@ msgstr "클릭 시"
 msgid "On disk"
 msgstr "디스크 사용량"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "On its Bot page, turn on all three Privileged Gateway Intents: Presence, Server Members and Message Content."
+msgstr ""
+
 #. Announced by screen readers in the code editor of the quick CSS editor. Followed by a line number.
 #: src/features/theme_settings/editor/EditorPhrases.ts
 msgctxt "code-editor"
@@ -29723,6 +29801,10 @@ msgstr "템플릿 JSON 열기"
 #: src/features/auth/flow/HandoffApprovalFlow.tsx
 msgid "Open the {PRODUCT_NAME} app you're signing in to, select \"Signing in on another device?\" and type the code it shows here. Only enter a code from a device you control."
 msgstr "로그인하려는 {PRODUCT_NAME} 앱을 열고 \"다른 기기에서 로그인 중이신가요?\"를 선택한 다음, 앱에 표시된 코드를 여기에 입력하세요. 본인이 제어하는 기기에서만 코드를 입력하세요."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Open the <0>Discord Developer Portal</0> and make a new application."
+msgstr ""
 
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #: src/features/input/state/input_keybind/shared.ts
@@ -31760,6 +31842,10 @@ msgstr "미디어를 길게 누른 다음 즐겨찾기에 추가를 탭하세요
 msgid "Press Continue to use your passkey."
 msgstr "\"계속\"을 눌러 패스키를 사용하세요."
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Press Reset Token there, copy the token, and paste it here."
+msgstr ""
+
 #. Label in the channel and chat message reactions.
 #: src/features/channel/components/MessageReactions.tsx
 msgid "press to add reaction"
@@ -33302,6 +33388,7 @@ msgstr "창 크기 및 위치 기억"
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildEmbedSplashUploadField.tsx
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildIconUploadField.tsx
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildInviteSplashUploadField.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/guild/components/modals/guild_tabs/GuildVanityURLTab.tsx
 #: src/features/p2p/P2PShareCard.tsx
 #: src/features/ui/action_menu/GroupDMContextMenu.tsx
@@ -36856,6 +36943,10 @@ msgstr "직렬 전송"
 msgid "Serve the token file"
 msgstr "토큰 파일 제공"
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Servers"
+msgstr ""
+
 #. Developer / debug surface — keep terse and technical. Label in the developer Nagbar controls panel for the service incident banner.
 #: src/features/devtools/components/NagbarControls.ts
 msgid "Service incident nagbar"
@@ -39231,6 +39322,7 @@ msgstr "문제가 발생했습니다. 나중에 다시 시도해 주세요."
 
 #. Inline error in the web deep-link prompt when opening the desktop app fails.
 #: src/features/auth/flow/DesktopDeepLinkPrompt.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 msgid "Something went wrong. Try again."
 msgstr "문제가 발생했습니다. 다시 시도해 주세요."
 
@@ -41358,6 +41450,10 @@ msgstr "이 답변은 투표 수 한도에 도달했어요."
 msgid "That answer isn't part of this poll."
 msgstr "이 투표에 없는 답변이에요."
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "That channel is already linked."
+msgstr ""
+
 #. Error in the browser when a code typed from the app is not found. instanceHost is the server the browser checked, such as api.fluxer.app. productName is the app name, such as Fluxer.
 #: src/features/auth/flow/auth_login_core/useDesktopHandoffFlow.ts
 msgid "That code is not valid on {instanceHost}. Check the code in the {productName} app and try again."
@@ -41520,6 +41616,10 @@ msgstr "차단은 {date}에 해제될 예정이었습니다"
 msgid "The block ends on {date}."
 msgstr "차단은 {date}에 해제됩니다."
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The bot can't see any text channels here."
+msgstr ""
+
 #: src/features/auth/components/pages/oauth_authorize_page/OAuthSuccessState.tsx
 msgid "The bot has been added to <0>{destinationName}</0>."
 msgstr "봇이 <0>{destinationName}</0>에 추가되었습니다."
@@ -41527,6 +41627,14 @@ msgstr "봇이 <0>{destinationName}</0>에 추가되었습니다."
 #: src/features/auth/components/pages/oauth_authorize_page/OAuthSuccessState.tsx
 msgid "The bot has been added."
 msgstr "봇이 추가되었습니다."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The bot isn't in any Discord server yet. Adding it needs Manage Server there. The server appears here by itself."
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The bot needs the \"Manage Webhooks\" permission in that Discord channel."
+msgstr ""
 
 #. Status shown when a device preview has not released the camera before the bounded handoff deadline.
 #: src/features/voice/components/modals/ScreenSharePickerModal.tsx
@@ -41714,6 +41822,10 @@ msgstr "커뮤니티 멤버 대부분이 사용하는 언어입니다. 둘러보
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
 msgid "The large image next to the sign-in form, which is always dark. On a phone it only shows next to the name, when there is no wordmark and the product name is not Fluxer. Use a square or wide PNG or SVG in light colors with a transparent background, at least 256 pixels tall and up to {size}."
 msgstr "항상 어두운 로그인 양식 옆에 표시되는 큰 이미지입니다. 휴대폰에서는 워드마크가 없고 제품 이름이 Fluxer가 아닐 때만 이름 옆에 표시됩니다. 배경이 투명하고 밝은 색상으로 된 정사각형 또는 가로로 긴 PNG 또는 SVG를 사용하세요. 높이는 256픽셀 이상, 크기는 최대 {size}까지 가능합니다."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The last message couldn't be copied."
+msgstr ""
 
 #. Error modal body shown when revoking an invite fails; warns the user that the link may still be live.
 #. Error modal body shown when revoking an invite fails; warns the user that the link may still be live.
@@ -41960,6 +42072,10 @@ msgstr "시스템에서 {role} 역할을 {target}님에게서 제거했습니다
 msgid "The tag, or leave blank to remove it."
 msgstr ""
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The token is stored encrypted on this server and is never shown again."
+msgstr ""
+
 #. Error under the stage topic field when the topic is empty or only spaces.
 #: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "The topic cannot be empty."
@@ -42023,6 +42139,10 @@ msgstr "메시지를 보낸 사람의 사용자 이름."
 #: src/features/moderation/components/pages/ReportPage.tsx
 msgid "The verification code is invalid or expired."
 msgstr "인증 코드가 유효하지 않거나 만료되었습니다."
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "The webhook for this channel was deleted. Unlink it and link it again."
+msgstr ""
 
 #. Activity log detail under a deleted webhook, used when someone other than the member who deleted it had created it. {user} is the member who created the webhook, shown as a clickable user chip.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogInviteWebhookMessages.ts
@@ -43866,6 +43986,10 @@ msgstr "없애려면 {categoryName} 카테고리에서 꺼 주세요."
 msgid "To remove it, turn it off in the community settings."
 msgstr "없애려면 커뮤니티 설정에서 꺼 주세요."
 
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "To show who is on Discord, turn on Presence Intent and Server Members Intent on the bot's page in the <0>Developer Portal</0>."
+msgstr ""
+
 #. Description of the account settings row for single sign-on in the desktop app, which cannot connect it. providerName is the provider name typed by the admin.
 #: src/features/user/components/modals/tabs/account_security_tab/SsoConnectRow.tsx
 msgid "To sign in to this account with {providerName}, connect it in the web app in a browser."
@@ -44371,6 +44495,7 @@ msgstr "다른 검색어를 입력해 보세요."
 #: src/features/app/components/layout/app_layout/nagbars/ConnectionNagbar.tsx
 #: src/features/auth/flow/AuthRouteLoadError.tsx
 #: src/features/auth/flow/AuthRuntimeTargetBoundary.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/premium/components/modals/OperatorPassCheckoutModal.tsx
 #: src/features/stream/StreamPage.tsx
@@ -44611,6 +44736,10 @@ msgstr "여기에서 색상을 선택하려면 컬러 트레이 아이콘을 끄
 #: src/features/premium/components/operator_pass/OperatorPassVisionaryModal.tsx
 msgid "Turn on"
 msgstr "켜기"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Turn on \"Message Content Intent\" on the bot's page first. Without it, Discord hides what people write."
+msgstr ""
 
 #. Permission description in the channel-scoped permissions editor for the Stream Video permission. Covers both the webcam and screen sharing.
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
@@ -45309,11 +45438,16 @@ msgstr "unknown-role"
 #. Button that stops a theme following its CSS file on disk and turns it back into an editable copy.
 #. Button that stops a theme following its CSS file on disk and turns it back into an editable copy.
 #. Menu item in Settings > Themes that stops a theme following its CSS file on disk and turns it back into an editable copy.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
 #: src/features/theme_settings/components/QuickCssFiles.tsx
 #: src/features/theme_settings/components/ThemeDetailsModal.tsx
 #: src/features/theme_settings/components/YourThemesSection.tsx
 msgid "Unlink"
 msgstr "연결 해제"
+
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Unlink everything?"
+msgstr ""
 
 #: src/features/channel/components/EmojiPicker.tsx
 #: src/features/channel/components/MobileEmojiPicker.tsx
@@ -48596,6 +48730,11 @@ msgstr "즐겨찾기를 삭제하면 사본이 이 폴더 안의 Removed 폴더�
 msgid "When you type a colon and a word in the message box, matching favorites show up next to emojis."
 msgstr "메시지 입력란에 콜론과 단어를 입력하면 일치하는 즐겨찾기가 이모지 옆에 표시됩니다."
 
+#. placeholder {0}: channel.name
+#: src/features/guild/components/modals/guild_tabs/GuildDiscordTab.tsx
+msgid "Where #{0} goes"
+msgstr ""
+
 #. Empty state body in the friends list when the user has no friends. Tone can be friendly and playful.
 #: src/features/channel/components/friends/views/FriendsList.tsx
 msgid "Where we're going, we need more friends."
@@ -48719,6 +48858,10 @@ msgstr "우와, 너무 많은데요"
 msgctxt "code-editor"
 msgid "Whole word"
 msgstr "단어 전체"
+
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "Whose members to show"
+msgstr ""
 
 #. Heading on the account restriction screen above the rule that was broken and the findings.
 #: src/features/auth/flow/AccountRestrictionScreen.tsx

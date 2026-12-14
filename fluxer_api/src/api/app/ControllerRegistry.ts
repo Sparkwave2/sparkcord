@@ -21,6 +21,7 @@ import {registerExtensionRoutes} from '@app/api/extension/ExtensionRoutes';
 import {FavoriteGifController} from '@app/api/favorite_gif/FavoriteGifController';
 import {CatGameController} from '@app/api/sparkcord/CatGameController';
 import {StreamController} from '@app/api/sparkcord/StreamController';
+import {DiscordBridgeController} from '@app/api/discord_bridge/DiscordBridgeController';
 import {PlatformController} from '@app/api/sparkcord/PlatformController';
 import {SlugModeController} from '@app/api/sparkcord/SlugModeController';
 import {YouTubeInfoController} from '@app/api/sparkcord/YouTubeInfoController';
@@ -88,6 +89,7 @@ export function registerControllers(routes: HonoApp, config: APIConfig): void {
 	SlugModeController(routes);
 	CatGameController(routes);
 	StreamController(routes);
+	DiscordBridgeController(routes);
 	YouTubeInfoController(routes);
 	NameFontController(routes);
 	GroupNameColorController(routes);

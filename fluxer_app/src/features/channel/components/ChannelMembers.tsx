@@ -29,6 +29,7 @@ import {
 } from '@app/features/channel/components/MemberListSkeleton';
 import {MemberListUnavailableFallback} from '@app/features/channel/components/shared/MemberListUnavailableFallback';
 import type {Channel} from '@app/features/channel/models/Channel';
+import {DiscordPeopleSwitch} from '@app/features/discord_bridge/DiscordPeopleList';
 import type {Guild} from '@app/features/guild/models/Guild';
 import {OFFLINE_DESCRIPTOR, ONLINE_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {useMemberListSubscription} from '@app/features/member/hooks/useMemberListSubscription';
@@ -764,7 +765,9 @@ export const ChannelMembers = observer(function ChannelMembers({guild = null, ch
 			{guild.visiting ? (
 				<MemberListUnavailableFallback variant="visiting" data-flx="channel.channel-members.visiting-fallback" />
 			) : (
-				<LazyMemberList guild={guild} channel={channel} data-flx="channel.channel-members.lazy-member-list" />
+				<DiscordPeopleSwitch guildId={guild.id} channelId={channel.id}>
+					<LazyMemberList guild={guild} channel={channel} data-flx="channel.channel-members.lazy-member-list" />
+				</DiscordPeopleSwitch>
 			)}
 		</OutlineFrame>
 	);
