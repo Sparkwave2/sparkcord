@@ -15,6 +15,7 @@ import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuComma
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import type {User} from '@app/features/user/models/User';
 import Users from '@app/features/user/state/Users';
+import {MemberName} from '@app/features/role_style/MemberName';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {getStreamKey} from '@app/features/voice/components/StreamKeys';
 import {StreamWatchHoverPopout} from '@app/features/voice/components/StreamWatchHoverPopout';
@@ -266,7 +267,9 @@ export const GroupedVoiceParticipant = observer(function GroupedVoiceParticipant
 									)}
 									data-flx="app.grouped-voice-participant.participant-name"
 								>
-									{NicknameUtils.getNickname(user, guildId)}
+									<MemberName userId={user.id} guildId={guildId}>
+										{NicknameUtils.getNickname(user, guildId)}
+									</MemberName>
 								</span>
 								<Tooltip
 									text={

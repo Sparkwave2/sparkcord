@@ -810,7 +810,8 @@ export class GuildRoleService {
 		if (data.name !== undefined && !isEveryoneRole) {
 			updateData.name = data.name;
 		}
-		if (data.color !== undefined) {
+		// An editor sending back the stand-in colour it was shown isn't choosing a colour.
+		if (data.color !== undefined && data.color !== mapGuildRoleToResponse(role).color) {
 			updateData.color = data.color;
 		}
 		if (data.hoist !== undefined && !isEveryoneRole) {

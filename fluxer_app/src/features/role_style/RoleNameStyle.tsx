@@ -10,6 +10,7 @@
 
 import styles from '@app/features/role_style/RoleNameStyle.module.css';
 import SparkcordPrefs from '@app/features/sparkcord_prefs/SparkcordPrefs';
+import {roleStyleStandInColor} from '@fluxer/constants/src/RoleStyleColor';
 import type {GuildRoleStyle} from '@fluxer/schema/src/domains/guild/GuildRoleSchemas';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
@@ -38,48 +39,12 @@ export function intToHex(value: number): string {
 	return `#${(value & 0xffffff).toString(16).padStart(6, '0')}`;
 }
 
-function mixColors(colors: ReadonlyArray<number>): number {
-	let r = 0;
-	let g = 0;
-	let b = 0;
-	for (const color of colors) {
-		r += (color >> 16) & 0xff;
-		g += (color >> 8) & 0xff;
-		b += color & 0xff;
-	}
-	const n = colors.length;
-	return (Math.round(r / n) << 16) | (Math.round(g / n) << 8) | Math.round(b / n);
-}
-
-/** A bright colour picked by the seed: random-looking, but always the same for one role. */
-function seededColor(seed: string): number {
-	let hash = 2166136261;
-	for (let i = 0; i < seed.length; i++) {
-		hash ^= seed.charCodeAt(i);
-		hash = Math.imul(hash, 16777619);
-	}
-	const hue = (hash >>> 0) % 360;
-	// HSL(hue, 75%, 62%) as RGB.
-	const s = 0.75;
-	const l = 0.62;
-	const a = s * Math.min(l, 1 - l);
-	const channel = (n: number) => {
-		const k = (n + hue / 30) % 12;
-		return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
-	};
-	return (channel(0) << 16) | (channel(8) << 8) | channel(4);
-}
-
 /**
  * The one colour a styled role is shown in when role colours are simplified, as an
  * integer; null means "the plain role colour" (whatever the caller already painted).
  */
 export function simplifiedColor(nameStyle: NameStyle): number | null {
-	const {style} = nameStyle;
-	if (style.type === 'solid') return null;
-	if (style.simple_color != null) return style.simple_color;
-	if (style.type === 'rainbow') return seededColor(nameStyle.seed ?? 'rainbow');
-	return style.colors.length > 0 ? mixColors(style.colors) : null;
+	return roleStyleStandInColor(nameStyle.style, nameStyle.seed ?? 'rainbow');
 }
 
 export function simplifyRoleColors(): boolean {
@@ -189,7 +154,7 @@ export const StyledName = observer(function StyledName({
 		const simple = simplifiedColor(nameStyle);
 		if (simple === null) return <>{children}</>;
 		return (
-			<span className={className} style={{color: intToHex(simple)}}>
+			<span className={className} style={{color: intToHex(simple)}} data-name-ink="">
 				{children}
 			</span>
 		);
@@ -203,6 +168,7 @@ export const StyledName = observer(function StyledName({
 				className={clsx(styles.gradient, style.animated && styles.animatedGradient, glowClass, className)}
 				style={rendered.vars}
 				data-text={children}
+				data-name-ink=""
 			>
 				{children}
 			</span>
@@ -225,6 +191,7 @@ export const StyledName = observer(function StyledName({
 							// biome-ignore lint/suspicious/noArrayIndexKey: letters of a fixed string
 							key={i}
 							aria-hidden="true"
+							data-name-ink=""
 							className={clsx(style.animated && styles[`cycle${n}` as keyof typeof styles])}
 							style={letterStyle}
 						>

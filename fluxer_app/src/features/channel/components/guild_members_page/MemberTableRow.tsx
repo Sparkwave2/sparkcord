@@ -19,6 +19,7 @@ import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import Users from '@app/features/user/state/Users';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
+import {MemberName} from '@app/features/role_style/MemberName';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {JoinSourceTypes} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
@@ -310,7 +311,9 @@ export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
 									style={roleColor ? {color: roleColor} : undefined}
 									data-flx="channel.guild-members-page.member-table-row.display-name"
 								>
-									{displayName}
+									<MemberName userId={data.userId} guildId={guildId}>
+										{displayName}
+									</MemberName>
 								</span>
 								{isOwner && (
 									<Tooltip

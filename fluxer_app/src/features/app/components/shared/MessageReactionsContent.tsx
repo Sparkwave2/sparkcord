@@ -18,6 +18,7 @@ import {Spinner} from '@app/features/ui/components/Spinner';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import type {User} from '@app/features/user/models/User';
+import {MemberName} from '@app/features/role_style/MemberName';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import type {MessageReaction} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg, plural} from '@lingui/core/macro';
@@ -240,7 +241,9 @@ const ReactorListItem = observer(
 				/>
 				<div className={styles.reactorInfo} data-flx="app.message-reactions-content.reactor-list-item.reactor-info">
 					<span className={styles.reactorName} data-flx="app.message-reactions-content.reactor-list-item.reactor-name">
-						{displayName}
+						<MemberName userId={reactor.id} guildId={guildId}>
+							{displayName}
+						</MemberName>
 					</span>
 					<span className={styles.reactorTag} data-flx="app.message-reactions-content.reactor-list-item.reactor-tag">
 						{NicknameUtils.formatUserTagForStreamerMode(reactor)}

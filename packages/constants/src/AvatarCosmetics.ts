@@ -17,8 +17,18 @@ export interface AvatarCosmetic {
 	scale: number;
 }
 
+// Drawn on a 140x140 canvas with the avatar as the circle at 70,70, radius 50: scale 1.4.
 export const AVATAR_COSMETICS: ReadonlyArray<AvatarCosmetic> = [
-	{id: 'placeholder-circle', name: 'Placeholder circle', file: 'placeholder-circle.svg', scale: 1},
+	{id: 'cat-ears', name: 'Cat ears', file: 'cat-ears.svg', scale: 1.4},
+	{id: 'cat-ears-black', name: 'Black cat ears', file: 'cat-ears-black.svg', scale: 1.4},
+	{id: 'fox-ears', name: 'Fox ears', file: 'fox-ears.svg', scale: 1.4},
+	{id: 'bunny-ears', name: 'Bunny ears', file: 'bunny-ears.svg', scale: 1.4},
+	{id: 'devil-horns', name: 'Devil horns', file: 'devil-horns.svg', scale: 1.4},
+	{id: 'halo', name: 'Halo', file: 'halo.svg', scale: 1.4},
+	{id: 'crown', name: 'Crown', file: 'crown.svg', scale: 1.4},
+	{id: 'flower-crown', name: 'Flower crown', file: 'flower-crown.svg', scale: 1.4},
+	{id: 'headphones', name: 'Headphones', file: 'headphones.svg', scale: 1.4},
+	{id: 'santa-hat', name: 'Winter hat', file: 'santa-hat.svg', scale: 1.4},
 ];
 
 const BY_ID = new Map(AVATAR_COSMETICS.map((cosmetic) => [cosmetic.id, cosmetic]));

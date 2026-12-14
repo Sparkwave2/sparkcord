@@ -8,6 +8,10 @@
 	background-clip: text;
 	color: transparent;
 	-webkit-text-fill-color: transparent;
+	/* The gradient is only painted inside this box: widen it (without moving anything) so the
+	   parts of slanted fonts that stick out still get colour. See NameFont.overhang. */
+	padding-inline: 0.12em var(--name-overhang, 0px);
+	margin-inline: -0.12em calc(-1 * var(--name-overhang, 0px));
 }
 
 .animatedGradient {

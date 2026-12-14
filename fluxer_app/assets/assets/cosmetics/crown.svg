@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+<!-- Sparkcord avatar cosmetic: crown. The avatar is the circle at 70,70 with radius 50. -->
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f0a818"/></linearGradient></defs>
+<g transform="rotate(-8 70 24)"><path d="M41 33 36 8l17 11L70 2l17 17 17-11-5 25C80 26 60 26 41 33Z" fill="url(#g)" stroke="#8a5a0b" stroke-width="3" stroke-linejoin="round"/><circle cx="36" cy="8" r="4" fill="#ffe79a" stroke="#8a5a0b" stroke-width="2"/><circle cx="70" cy="4" r="4" fill="#ffe79a" stroke="#8a5a0b" stroke-width="2"/><circle cx="104" cy="8" r="4" fill="#ffe79a" stroke="#8a5a0b" stroke-width="2"/><circle cx="70" cy="21" r="4.500" fill="#e5446d" stroke="#8a1c3c" stroke-width="1.500"/><circle cx="53" cy="24" r="3" fill="#4cc9f0"/><circle cx="87" cy="24" r="3" fill="#4cc9f0"/></g>
+</svg>

@@ -63,6 +63,7 @@ import UserProfileMobile from '@app/features/user/state/UserProfileMobile';
 import Users from '@app/features/user/state/Users';
 import {canPerform} from '@app/features/user/utils/AccountGates';
 import {blockedDmConfirmModal, openDMChannelOrShowError} from '@app/features/user/utils/DMActionUtils';
+import {MemberName} from '@app/features/role_style/MemberName';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import * as ProfileDisplayUtils from '@app/features/user/utils/ProfileDisplayUtils';
 import {canEditOwnProfileBadges, canOpenProfileEditor} from '@app/features/user/utils/ProfileEditAccess';
@@ -581,7 +582,9 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 														className={styles.username}
 														data-flx="user.user-profile-mobile-sheet.user-profile-mobile-sheet-content.username"
 													>
-														{displayName}
+														<MemberName userId={user.id} guildId={profile?.guildId}>
+															{displayName}
+														</MemberName>
 													</span>
 													{isDisplayNameUsername && shouldShowDiscriminator(user) && (
 														<span

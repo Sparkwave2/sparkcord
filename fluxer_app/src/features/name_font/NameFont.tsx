@@ -140,7 +140,15 @@ export const FontSpan = observer(function FontSpan({
 }) {
 	const family = SparkcordPrefs.get('plainNameFonts') ? undefined : nameFontFamily(font);
 	if (!family) return <>{children}</>;
-	return <span style={{fontFamily: family}}>{children}</span>;
+	const overhang = (font && KNOWN.get(font)?.overhang) || 0;
+	const style: React.CSSProperties & {'--name-overhang'?: string} = {fontFamily: family};
+	// Real space at the end of the name, so nothing that clips the name (a row with an
+	// ellipsis, a gradient) cuts into letters that lean past their box.
+	if (overhang) {
+		style['--name-overhang'] = `${overhang}em`;
+		style.paddingInlineEnd = `${overhang}em`;
+	}
+	return <span style={style}>{children}</span>;
 });
 
 /** Draws a user's name in their chosen font (as shown in the given community). */

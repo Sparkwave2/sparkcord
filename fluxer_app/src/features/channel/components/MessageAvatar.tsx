@@ -63,6 +63,7 @@ export const MessageAvatar = observer(
 							size={size}
 							className={className}
 							forceAnimate={isHovering}
+							hideCosmetic={true}
 							avatarUrl={message.proxy.avatar_url ?? undefined}
 							hoverAvatarUrl={message.proxy.avatar_url ?? undefined}
 							data-user-id={user.id}

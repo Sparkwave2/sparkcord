@@ -3,7 +3,7 @@
 // Downloads the name fonts (packages/constants/src/NameFonts.ts) from Google Fonts as
 // latin-subset WOFF2 into fluxer_app/assets/assets/name-fonts/, so the app serves them
 // itself. Bold (700) is used where the font has it, since names are shown bold.
-//   node sparkcord/dev/name-fonts.mjs
+//   node sparkcord/dev/name-fonts.mjs [font id ...]   (all fonts when no id is given)
 
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -14,7 +14,8 @@ const OUT = path.join(ROOT, 'fluxer_app/assets/assets/name-fonts');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
 const source = await readFile(path.join(ROOT, 'packages/constants/src/NameFonts.ts'), 'utf8');
-const fonts = [...source.matchAll(/\{id: '([^']+)', family: '([^']+)'/g)].map(([, id, family]) => ({id, family}));
+const only = new Set(process.argv.slice(2));
+const fonts = [...source.matchAll(/\{id: '([^']+)', family: '([^']+)'/g)].map(([, id, family]) => ({id, family})).filter(({id}) => only.size === 0 || only.has(id));
 
 async function css(query) {
 	const res = await fetch(`https://fonts.googleapis.com/css2?family=${query}&display=swap`, {headers: {'User-Agent': UA}});

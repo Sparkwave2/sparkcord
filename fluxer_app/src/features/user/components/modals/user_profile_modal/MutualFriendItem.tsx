@@ -5,6 +5,7 @@ import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import userProfileModalStyles from '@app/features/user/components/modals/UserProfileModal.module.css';
 import type {Profile} from '@app/features/user/models/Profile';
 import type {User} from '@app/features/user/models/User';
+import {MemberName} from '@app/features/role_style/MemberName';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {clsx} from 'clsx';
 import type React from 'react';
@@ -55,7 +56,9 @@ export const MutualFriendItem: React.FC<MutualFriendItemProps> = ({
 					className={userProfileModalStyles.mutualFriendName}
 					data-flx="user.user-profile-modal.mutual-friend-item.span"
 				>
-					{NicknameUtils.getNickname(user, profile?.guildId ?? null)}
+					<MemberName userId={user.id} guildId={profile?.guildId}>
+						{NicknameUtils.getNickname(user, profile?.guildId ?? null)}
+					</MemberName>
 				</span>
 				<span
 					className={userProfileModalStyles.mutualFriendUsername}

@@ -37,6 +37,8 @@ interface AvatarProps {
 	guildId?: string | null;
 	mediaSize?: MediaProxyImageSize;
 	animateStatusCutout?: boolean;
+	/** Sparkcord: draw the avatar without the person's cosmetic (tuppers are someone else). */
+	hideCosmetic?: boolean;
 	title?: never;
 }
 
@@ -59,13 +61,14 @@ const AvatarComponent = React.forwardRef<HTMLDivElement, AvatarProps>(
 			guildId,
 			mediaSize,
 			animateStatusCutout = false,
+			hideCosmetic = false,
 			...props
 		},
 		ref,
 	) => {
 		const {i18n} = useLingui();
 		const userId = user.id;
-		const cosmetic = useAvatarCosmetic(user.bot ? null : userId);
+		const cosmetic = useAvatarCosmetic(user.bot || hideCosmetic ? null : userId);
 		const userAvatar = user.avatar;
 		const systemAvatarUrl = AvatarUtils.getSystemUserBrandingAvatarURL(userId);
 		const guildMember = GuildMembers.getMember(guildId || '', userId);

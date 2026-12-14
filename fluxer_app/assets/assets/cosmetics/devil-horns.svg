@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+<!-- Sparkcord avatar cosmetic: devil horns. The avatar is the circle at 70,70 with radius 50. -->
+<defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#b3122f"/></linearGradient></defs>
+<path d="M33 38C20 32 14 18 20 5c5 10 18 13 31 20A50 50 0 0 0 33 38Z" fill="url(#h)" stroke="#5b0a18" stroke-width="3" stroke-linejoin="round"/><path d="M22 20c5 4 11 6 17 8M28 31c4-1 8-3 12-5" fill="none" stroke="#5b0a18" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/><g transform="translate(140 0) scale(-1 1)"><path d="M33 38C20 32 14 18 20 5c5 10 18 13 31 20A50 50 0 0 0 33 38Z" fill="url(#h)" stroke="#5b0a18" stroke-width="3" stroke-linejoin="round"/><path d="M22 20c5 4 11 6 17 8M28 31c4-1 8-3 12-5" fill="none" stroke="#5b0a18" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/></g>
+</svg>

@@ -40,6 +40,15 @@
 	text-decoration: underline;
 }
 
+/* Sparkcord: a styled name underlines itself, in its own colours. */
+.nameButtonClickable:hover:has([data-name-ink]) {
+	text-decoration: none;
+}
+
+.nameButtonClickable:hover [data-name-ink] {
+	text-decoration: underline;
+}
+
 .badgeContainer {
 	display: inline-flex;
 	flex-shrink: 0;

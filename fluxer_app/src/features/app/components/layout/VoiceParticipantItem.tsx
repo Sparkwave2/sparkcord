@@ -19,6 +19,7 @@ import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import type {User} from '@app/features/user/models/User';
+import {MemberName} from '@app/features/role_style/MemberName';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {VoiceParticipantBottomSheet} from '@app/features/voice/components/bottomsheets/VoiceParticipantBottomSheet';
 import {getStreamKey} from '@app/features/voice/components/StreamKeys';
@@ -271,7 +272,13 @@ export const VoiceParticipantItem = observer(function VoiceParticipantItem({
 							)}
 							data-flx="app.voice-participant-item.participant-name"
 						>
-							{displayName}
+							{isGroupedItem ? (
+								displayName
+							) : (
+								<MemberName userId={user.id} guildId={guildId}>
+									{displayName}
+								</MemberName>
+							)}
 						</span>
 					</Tooltip>
 				) : (
@@ -283,7 +290,13 @@ export const VoiceParticipantItem = observer(function VoiceParticipantItem({
 						)}
 						data-flx="app.voice-participant-item.participant-name--2"
 					>
-						{displayName}
+						{isGroupedItem ? (
+							displayName
+						) : (
+							<MemberName userId={user.id} guildId={guildId}>
+								{displayName}
+							</MemberName>
+						)}
 					</span>
 				)}
 				<SoundboardPlayingBadge userId={user.id} />

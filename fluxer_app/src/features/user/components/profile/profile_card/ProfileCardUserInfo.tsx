@@ -32,6 +32,8 @@ interface ProfileCardUserInfoProps {
 	usernameActions?: React.ReactNode;
 	/** Sparkcord: role name style of the member in this community, if any. */
 	nameStyle?: NameStyle | null;
+	/** Sparkcord: the member's role colour in this community, if any. */
+	nameColor?: string;
 	/** Sparkcord: community whose name font override applies, if any. */
 	nameFontGuildId?: string | null;
 }
@@ -50,6 +52,7 @@ export const ProfileCardUserInfo: React.FC<ProfileCardUserInfoProps> = observer(
 		actions,
 		usernameActions,
 		nameStyle,
+		nameColor,
 		nameFontGuildId,
 	}) => {
 		const displayNameRef = useRef<HTMLButtonElement>(null);
@@ -59,6 +62,7 @@ export const ProfileCardUserInfo: React.FC<ProfileCardUserInfoProps> = observer(
 		});
 		const displayNameStyle: DisplayNameStyle = {
 			'--profile-display-name-length': Math.max(Array.from(displayName).length, 1),
+			color: nameColor,
 		};
 		const displayNameButton = (
 			<button

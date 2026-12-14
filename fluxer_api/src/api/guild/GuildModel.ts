@@ -3,6 +3,7 @@
 import {Config} from '@app/api/Config';
 import {mapGuildFeatures} from '@app/api/guild/GuildFeatureUtils';
 import {parseRoleStyle} from '@app/api/guild/RoleStyle';
+import {effectiveRoleColor} from '@fluxer/constants/src/RoleStyleColor';
 import {
 	stripGuildBannerForFeatures,
 	stripGuildIconForFeatures,
@@ -87,7 +88,9 @@ export function mapGuildRoleToResponse(role: GuildRole): GuildRoleResponse {
 	return {
 		id: role.id.toString(),
 		name: role.name,
-		color: role.color,
+		// Sparkcord: a styled role without a plain colour sends a stand-in, so clients that can't
+		// draw styles don't show it in white.
+		color: effectiveRoleColor(role.color, parseRoleStyle(role.style), role.id.toString()),
 		position: role.position,
 		hoist_position: role.hoistPosition,
 		permissions: role.permissions.toString(),

@@ -301,6 +301,7 @@ export const UserProfilePopout: React.FC<UserProfilePopoutProps> = observer(
 					displayName={displayName}
 					displayNameClassName={styles.profileDisplayName}
 					nameStyle={guildMember?.getNameStyle()}
+					nameColor={guildMember?.getColorString()}
 					nameFontGuildId={guildId ?? null}
 					user={user}
 					pronouns={profileData?.pronouns}

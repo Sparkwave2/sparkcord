@@ -109,6 +109,7 @@ export const TupperCard = observer(function TupperCard({message, onClose, varian
 				user={message.author}
 				avatarUrl={avatarUrl}
 				hoverAvatarUrl={avatarUrl}
+				hideCosmetic={true}
 				size={80}
 				className={styles.avatar}
 			/>

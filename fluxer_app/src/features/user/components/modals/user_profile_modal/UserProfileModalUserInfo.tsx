@@ -2,6 +2,7 @@
 
 import {CustomStatusDisplay} from '@app/features/app/components/shared/custom_status_display/CustomStatusDisplay';
 import {UserTag} from '@app/features/channel/components/ChannelUserTag';
+import {MemberName} from '@app/features/role_style/MemberName';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {openProfileBadgeSettings} from '@app/features/user/commands/UserSettingsModalCommands';
 import userProfileModalStyles from '@app/features/user/components/modals/UserProfileModal.module.css';
@@ -55,7 +56,9 @@ export const UserInfo: React.FC<UserInfoProps> = observer(({user, profile, guild
 					)}
 					<div className={userProfileModalStyles.nameRow} data-flx="user.user-profile-modal.user-info.div--5">
 						<span className={userProfileModalStyles.userName} data-flx="user.user-profile-modal.user-info.span">
-							{displayName}
+							<MemberName userId={user.id} guildId={guildId}>
+								{displayName}
+							</MemberName>
 						</span>
 						{user.bot && (
 							<UserTag

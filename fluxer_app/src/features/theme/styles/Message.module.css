@@ -493,6 +493,15 @@
 	text-decoration: underline;
 }
 
+/* Sparkcord: a styled name underlines itself, in its own colours. */
+.contextMenuUnderline:has([data-name-ink]) {
+	text-decoration: none;
+}
+
+.contextMenuUnderline [data-name-ink] {
+	text-decoration: underline;
+}
+
 .messageAuthorPart {
 	display: inline;
 	vertical-align: baseline;
@@ -520,6 +529,14 @@
 
 @media (hover: hover) {
 	.messageUsername:hover {
+		text-decoration: underline;
+	}
+	/* Sparkcord: a styled name underlines itself, in its own colours. */
+	.messageUsername:hover:has([data-name-ink]) {
+		text-decoration: none;
+	}
+
+	.messageUsername:hover [data-name-ink] {
 		text-decoration: underline;
 	}
 }
@@ -904,6 +921,14 @@
 
 @media (hover: hover) {
 	.repliedUsername:hover {
+		text-decoration: underline;
+	}
+	/* Sparkcord: a styled name underlines itself, in its own colours. */
+	.repliedUsername:hover:has([data-name-ink]) {
+		text-decoration: none;
+	}
+
+	.repliedUsername:hover [data-name-ink] {
 		text-decoration: underline;
 	}
 }
