@@ -2426,6 +2426,10 @@ msgstr "{name}、ファイルがありません"
 msgid "{name}, hand raised"
 msgstr ""
 
+#: src/features/stream/StreamButton.tsx
+msgid "{name}, new messages"
+msgstr ""
+
 #. Accessible label of the tile of someone on stage. The placeholder is the display name.
 #: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "{name}, on stage"
@@ -13169,6 +13173,10 @@ msgstr "申し出を送信できませんでした。もう一度お試しくだ
 msgid "Couldn't send the verification email"
 msgstr "確認メールを送信できませんでした"
 
+#: src/features/stream/StreamPage.tsx
+msgid "Couldn't send this."
+msgstr ""
+
 #. Error in the Slug Mode dialog when the account could not be tied to the device.
 #: src/features/slug_mode/SlugModeEntry.tsx
 msgid "Couldn’t set up Slug Mode. Please try again."
@@ -17094,6 +17102,7 @@ msgstr "絵文字を更新しました"
 
 #. Generic tab / section / category label for emojis.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
+#: src/features/stream/StreamPage.tsx
 msgid "Emojis"
 msgstr "絵文字"
 
@@ -17986,6 +17995,10 @@ msgstr ""
 #: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "Everyone on stage goes back to listening and nobody is disconnected."
 msgstr "ステージ上の全員がリスナーに戻り、誰も切断されません。"
+
+#: src/features/stream/StreamPage.tsx
+msgid "Everyone on this server, right now. Nothing here is saved."
+msgstr ""
 
 #. Description of the single community option in the setup wizard.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
@@ -23368,6 +23381,10 @@ msgstr "次の未読チャンネルに移動"
 #: src/features/user/components/modals/tabs/keybinds_tab/AssignableActionOptions.ts
 msgid "Jump to next unread channel with mentions"
 msgstr "メンションがある次の未読チャンネルに移動"
+
+#: src/features/stream/StreamPage.tsx
+msgid "Jump to now"
+msgstr ""
 
 #. Accessible label of the ellipsis button in the pagination bar that reveals the page-number input.
 #: src/features/ui/components/Pagination.tsx
@@ -40343,6 +40360,11 @@ msgstr "配信をバッファリング中"
 msgid "Stream ended"
 msgstr "配信が終了しました"
 
+#. Name of the instance-wide public chat that keeps no history.
+#: src/features/stream/StreamButton.tsx
+msgid "Stream of Consciousness"
+msgstr ""
+
 #. Aria label for the small thumbnail preview on the screen-share hover card.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/utils/UserMessageDescriptors.ts
@@ -41064,6 +41086,10 @@ msgstr "メッセージを送信できるユーザーを確認しましょう。
 #: src/features/premium/components/operator_pass/OperatorPassHoldingsSection.tsx
 msgid "Take back offer"
 msgstr "申し出を取り下げる"
+
+#: src/features/stream/StreamPage.tsx
+msgid "Take this back"
+msgstr ""
 
 #: src/features/app/components/dialogs/components/plutonium/SubscriptionBillingChangeDescription.tsx
 msgid "Takes effect at your next renewal. We'll apply a {creditLabel} credit from your current monthly payment, so your first yearly charge will be <0>{firstRenewalPriceLabel}</0>. Future yearly renewals will be {renewalPrice}/year."
@@ -42233,6 +42259,10 @@ msgstr "相手があなたからのメッセージを受け付けていないか
 #: src/features/relationship/utils/RelationshipActionUtils.tsx
 msgid "They're not accepting friend requests right now."
 msgstr "現在、相手は友達リクエストを受け付けていません。"
+
+#: src/features/stream/StreamPage.tsx
+msgid "Think out loud"
+msgstr ""
 
 #: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
 msgid "Third option"
@@ -44343,6 +44373,7 @@ msgstr "別のキーワードで検索してみてください。"
 #: src/features/auth/flow/AuthRuntimeTargetBoundary.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/premium/components/modals/OperatorPassCheckoutModal.tsx
+#: src/features/stream/StreamPage.tsx
 msgid "Try again"
 msgstr "再試行"
 
@@ -49689,6 +49720,10 @@ msgstr "リスナーとして参加しました"
 msgid "You just pressed Tab. Keyboard mode is now on so you can navigate {productName} without a mouse."
 msgstr "Tabキーを押しましたね。キーボードモードがオンになり、マウスなしで{productName}を操作できます。"
 
+#: src/features/stream/StreamPage.tsx
+msgid "You just tuned in"
+msgstr ""
+
 #: src/features/user/components/modals/tabs/SubscriptionsTab.tsx
 msgid "You keep your perks until your next renewal date. Reactivate before then to keep your subscriber history."
 msgstr "特典は次回の更新日まで保持されます。サブスクリプション履歴を引き継ぐには、それまでに再開してください。"
@@ -49896,6 +49931,10 @@ msgstr "アカウントを作成した直後に入力します。"
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
 msgid "You'll need one of your passkeys to sign in on a new device. If you lose every passkey you can be locked out of your account. Backup codes will be saved for you so you still have a way in."
 msgstr "新しいデバイスでサインインするには、パスキーのいずれかが必要です。すべてのパスキーを失うと、アカウントにアクセスできなくなるおそれがあります。バックアップコードが保存されるため、万一の場合もサインインする手段が残ります。"
+
+#: src/features/stream/StreamPage.tsx
+msgid "You'll see what people say from now on, until you go offline. There's no history to scroll back to, for anyone."
+msgstr ""
 
 #. Plutonium page text for members on a self-hosted instance. premiumProductName is the paid tier name set by the instance.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts

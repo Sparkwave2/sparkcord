@@ -100,6 +100,10 @@ export const MiscRateLimitConfigs = {
 		bucket: 'sparkcord:platform:write',
 		config: {limit: 30, windowMs: ms('1 minute')},
 	} as RouteRateLimitConfig,
+	SPARKCORD_STREAM_SEND: {
+		bucket: 'sparkcord:stream:send',
+		config: {limit: 10, windowMs: ms('10 seconds')},
+	} as RouteRateLimitConfig,
 	SPARKCORD_YOUTUBE_INFO: {
 		bucket: 'sparkcord:youtube:info',
 		config: {limit: 40, windowMs: ms('1 minute')},

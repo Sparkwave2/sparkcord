@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import Stream, {type StreamMessage} from '@app/features/stream/Stream';
 import {handleChannelCreate} from '@app/features/channel/events/ChannelCreate';
 import {handleChannelDelete} from '@app/features/channel/events/ChannelDelete';
 import {handleChannelPinsAck} from '@app/features/channel/events/ChannelPinsAck';
@@ -182,6 +183,9 @@ export function createHandlerRegistry(): GatewayHandlerRegistry {
 	registry.set('MESSAGE_REACTION_REMOVE_ALL', handleMessageReactionRemoveAll as GatewayEventHandler);
 	registry.set('MESSAGE_REACTION_REMOVE_EMOJI', handleMessageReactionRemoveEmoji as GatewayEventHandler);
 	registry.set('TYPING_START', handleTypingStart as GatewayEventHandler);
+	// Sparkcord: Stream of Consciousness.
+	registry.set('SPARKCORD_STREAM_MESSAGE', ((data: StreamMessage) => Stream.handleMessage(data)) as GatewayEventHandler);
+	registry.set('SPARKCORD_STREAM_DELETE', ((data: {id: string}) => Stream.handleDelete(data)) as GatewayEventHandler);
 	registry.set('RECENT_MENTION_DELETE', handleRecentMentionDelete as GatewayEventHandler);
 	registry.set('SAVED_MESSAGE_CREATE', handleSavedMessageCreate as GatewayEventHandler);
 	registry.set('SAVED_MESSAGE_DELETE', handleSavedMessageDelete as GatewayEventHandler);

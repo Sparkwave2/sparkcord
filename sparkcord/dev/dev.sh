@@ -165,11 +165,14 @@ cmd_watch() {
 	(cd "$REPO_DIR/fluxer_app" && npx --no-install lingui compile --strict >/dev/null)
 	local dist="$REPO_DIR/fluxer_app/dist" cid
 	mkdir -p "$dist" "$SERVER_DIR"
-	# Pictures the release keeps next to the web app (rspack.watch.mjs leaves them alone).
-	if [ ! -d "$dist/emoji" ]; then
+	# Pictures the release keeps next to the web app. Each build empties dist, so they are
+	# copied back in after it.
+	local extra="$SERVER_DIR/static-extra"
+	if [ ! -d "$extra/web" ]; then
+		mkdir -p "$extra"
 		cid="$(docker create "$IMAGE")"
 		for path in emoji avatars badges web; do
-			MSYS_NO_PATHCONV=1 docker cp -q "$cid:/opt/fluxer/current/app/static/$path" "$(native_path "$dist")/$path"
+			MSYS_NO_PATHCONV=1 docker cp -q "$cid:/opt/fluxer/current/app/static/$path" "$(native_path "$extra")/$path"
 		done
 		docker rm "$cid" >/dev/null
 	fi
@@ -183,6 +186,7 @@ cmd_watch() {
 				*"Conflicting order"* | *"│"* | *"├"* | *"╰"* | *"╭"*) ;;
 				*"compiled"*)
 					echo "$line"
+					cp -r "$extra"/* "$dist"/
 					# </dev/null: docker compose would otherwise read (and swallow) rspack's
 					# output from this loop's stdin, ending the loop and the watch.
 					if [ ! -f "$SERVER_DIR/.watching" ]; then

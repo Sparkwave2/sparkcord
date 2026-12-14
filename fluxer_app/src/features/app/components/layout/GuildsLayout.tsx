@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {CafeButton} from '@app/features/catnip_cafe/CafeButton';
+import {StreamButton} from '@app/features/stream/StreamButton';
 import {Routes} from '@app/app/Routes';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {useActiveNagbars, useNagbarConditions} from '@app/features/app/components/layout/app_layout/AppLayoutHooks';
@@ -207,6 +208,7 @@ type GuildNavigationRow =
 	| (NavigationRow & {readonly kind: 'add-guild'})
 	| (NavigationRow & {readonly kind: 'download'})
 	| (NavigationRow & {readonly kind: 'catnip-cafe'})
+	| (NavigationRow & {readonly kind: 'stream'})
 	| (NavigationRow & {readonly kind: 'help'});
 
 interface GuildNavigationVisibility {
@@ -363,7 +365,13 @@ function createGuildNavigationRows({
 			focusTargetIdentity: 'download',
 		});
 	}
-	// Sparkcord: the Catnip Café game.
+	// Sparkcord: the instance-wide chat, and the Catnip Café game.
+	rows.push({
+		kind: 'stream',
+		key: 'stream',
+		focusable: true,
+		focusTargetIdentity: 'stream',
+	});
 	rows.push({
 		kind: 'catnip-cafe',
 		key: 'catnip-cafe',
@@ -387,6 +395,7 @@ function hasGapAfterGuildNavigationRow(row: GuildNavigationRow, nextRow: GuildNa
 		case 'discovery':
 		case 'add-guild':
 		case 'download':
+		case 'stream':
 		case 'catnip-cafe':
 			return true;
 		case 'favorites':
@@ -2120,6 +2129,8 @@ const GuildList = observer(({inert}: {inert: boolean}) => {
 				return <AddGuildButton data-flx="app.guilds-layout.render-guild-navigation-row.add-guild-button" />;
 			case 'download':
 				return <DownloadButton data-flx="app.guilds-layout.render-guild-navigation-row.download-button" />;
+			case 'stream':
+				return <StreamButton />;
 			case 'catnip-cafe':
 				return <CafeButton />;
 			case 'help':
@@ -2303,9 +2314,9 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 		afterBootReveal(preloadMacPermissionsModal);
 	}, []);
 	const shouldShowSidebarDivider = !mobileLayout.enabled;
-	// The Catnip Café has no channel list, so there is no sidebar: no divider line across the café
+	// The Catnip Café and Stream of Consciousness have no channel list, so no sidebar: no divider line
 	// and no resize handle (which would only stretch the user bar).
-	const isCatnipCafe = location.pathname === Routes.CATNIP_CAFE;
+	const hasNoSidebar = location.pathname === Routes.CATNIP_CAFE || location.pathname === Routes.STREAM;
 	const nagbars =
 		isVoiceCallFullscreenActive || activeNagbars.length === 0 ? null : (
 			<div className={styles.nagbarStack} data-flx="app.guilds-layout.nagbar-stack">
@@ -2348,8 +2359,8 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 					<OutlineFrame
 						className={clsx(styles.outlineFrame, isVoiceCallFullscreenActive && styles.outlineFrameFullscreen)}
 						cornerCap={!isVoiceCallFullscreenActive}
-						sidebarDivider={!isVoiceCallFullscreenActive && shouldShowSidebarDivider && !isCatnipCafe}
-						sidebarResizeHandle={!isVoiceCallFullscreenActive && shouldShowSidebarDivider && !isCatnipCafe}
+						sidebarDivider={!isVoiceCallFullscreenActive && shouldShowSidebarDivider && !hasNoSidebar}
+						sidebarResizeHandle={!isVoiceCallFullscreenActive && shouldShowSidebarDivider && !hasNoSidebar}
 						nagbar={mobilePaneRoute ? null : nagbars}
 						data-flx="app.guilds-layout.outline-frame"
 					>

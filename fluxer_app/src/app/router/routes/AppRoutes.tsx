@@ -301,6 +301,18 @@ const cafeRoute = createRoute({
 		</Suspense>
 	),
 });
+// Sparkcord: Stream of Consciousness, the instance-wide chat without history.
+const LazyStreamPage = lazy(() => import('@app/features/stream/StreamPage'));
+const streamRoute = createRoute({
+	getParentRoute: () => guildsLayoutRoute,
+	id: 'stream',
+	path: Routes.STREAM,
+	component: () => (
+		<Suspense fallback={null}>
+			<LazyStreamPage />
+		</Suspense>
+	),
+});
 const legacyDiscoverRoute = createRoute({
 	getParentRoute: () => guildsLayoutRoute,
 	id: 'legacyDiscover',
@@ -482,6 +494,7 @@ export const appRouteTree = appLayoutRoute.addChildren([
 		meRoute,
 		discoverRoute,
 		cafeRoute,
+		streamRoute,
 		legacyDiscoverRoute,
 		plutoniumRoute,
 		legacyPlutoniumRoute,

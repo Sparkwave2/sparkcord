@@ -2420,6 +2420,10 @@ msgstr "{name}, trūkst faila"
 msgid "{name}, hand raised"
 msgstr ""
 
+#: src/features/stream/StreamButton.tsx
+msgid "{name}, new messages"
+msgstr ""
+
 #. Accessible label of the tile of someone on stage. The placeholder is the display name.
 #: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "{name}, on stage"
@@ -13163,6 +13167,10 @@ msgstr "Neizdevās nosūtīt piedāvājumu. Mēģini vēlreiz."
 msgid "Couldn't send the verification email"
 msgstr "Neizdevās nosūtīt verifikācijas e-pastu"
 
+#: src/features/stream/StreamPage.tsx
+msgid "Couldn't send this."
+msgstr ""
+
 #. Error in the Slug Mode dialog when the account could not be tied to the device.
 #: src/features/slug_mode/SlugModeEntry.tsx
 msgid "Couldn’t set up Slug Mode. Please try again."
@@ -17088,6 +17096,7 @@ msgstr "Atjaunināja emocijzīmi"
 
 #. Generic tab / section / category label for emojis.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
+#: src/features/stream/StreamPage.tsx
 msgid "Emojis"
 msgstr "Emocijzīmes"
 
@@ -17980,6 +17989,10 @@ msgstr ""
 #: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "Everyone on stage goes back to listening and nobody is disconnected."
 msgstr "Visi uz skatuves atgriežas pie klausītājiem, un neviens netiek atvienots."
+
+#: src/features/stream/StreamPage.tsx
+msgid "Everyone on this server, right now. Nothing here is saved."
+msgstr ""
 
 #. Description of the single community option in the setup wizard.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
@@ -23362,6 +23375,10 @@ msgstr "Pāriet uz nākamo nelasīto kanālu"
 #: src/features/user/components/modals/tabs/keybinds_tab/AssignableActionOptions.ts
 msgid "Jump to next unread channel with mentions"
 msgstr "Pāriet uz nākamo nelasīto kanālu ar pieminējumiem"
+
+#: src/features/stream/StreamPage.tsx
+msgid "Jump to now"
+msgstr ""
 
 #. Accessible label of the ellipsis button in the pagination bar that reveals the page-number input.
 #: src/features/ui/components/Pagination.tsx
@@ -40337,6 +40354,11 @@ msgstr "Straume tiek buferēta"
 msgid "Stream ended"
 msgstr "Straume beigusies"
 
+#. Name of the instance-wide public chat that keeps no history.
+#: src/features/stream/StreamButton.tsx
+msgid "Stream of Consciousness"
+msgstr ""
+
 #. Aria label for the small thumbnail preview on the screen-share hover card.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/utils/UserMessageDescriptors.ts
@@ -41058,6 +41080,10 @@ msgstr "Veltī brīdi, lai pārbaudītu, kas tev var rakstīt. Nekas nemainīsie
 #: src/features/premium/components/operator_pass/OperatorPassHoldingsSection.tsx
 msgid "Take back offer"
 msgstr "Atsaukt piedāvājumu"
+
+#: src/features/stream/StreamPage.tsx
+msgid "Take this back"
+msgstr ""
 
 #: src/features/app/components/dialogs/components/plutonium/SubscriptionBillingChangeDescription.tsx
 msgid "Takes effect at your next renewal. We'll apply a {creditLabel} credit from your current monthly payment, so your first yearly charge will be <0>{firstRenewalPriceLabel}</0>. Future yearly renewals will be {renewalPrice}/year."
@@ -42227,6 +42253,10 @@ msgstr "Iespējams, šī persona nepieņem tavas ziņas vai jums vairs nav kopī
 #: src/features/relationship/utils/RelationshipActionUtils.tsx
 msgid "They're not accepting friend requests right now."
 msgstr "Šī persona pašlaik nepieņem draudzības pieprasījumus."
+
+#: src/features/stream/StreamPage.tsx
+msgid "Think out loud"
+msgstr ""
 
 #: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
 msgid "Third option"
@@ -44337,6 +44367,7 @@ msgstr "Izmēģini citu meklēšanu."
 #: src/features/auth/flow/AuthRuntimeTargetBoundary.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/premium/components/modals/OperatorPassCheckoutModal.tsx
+#: src/features/stream/StreamPage.tsx
 msgid "Try again"
 msgstr "Mēģināt vēlreiz"
 
@@ -49683,6 +49714,10 @@ msgstr "Tu pievienojies kā klausītājs"
 msgid "You just pressed Tab. Keyboard mode is now on so you can navigate {productName} without a mouse."
 msgstr "Tu tikko nospiedi Tab. Tagad ir ieslēgts tastatūras režīms, lai lietotni {productName} varētu lietot bez peles."
 
+#: src/features/stream/StreamPage.tsx
+msgid "You just tuned in"
+msgstr ""
+
 #: src/features/user/components/modals/tabs/SubscriptionsTab.tsx
 msgid "You keep your perks until your next renewal date. Reactivate before then to keep your subscriber history."
 msgstr "Priekšrocības saglabāsies līdz nākamajam atjaunošanas datumam. Atjauno abonementu pirms tam, lai saglabātu abonēšanas vēsturi."
@@ -49890,6 +49925,10 @@ msgstr "Tos ievadīsi uzreiz pēc konta izveides."
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
 msgid "You'll need one of your passkeys to sign in on a new device. If you lose every passkey you can be locked out of your account. Backup codes will be saved for you so you still have a way in."
 msgstr "Lai pierakstītos jaunā ierīcē, tev būs vajadzīga kāda no tavām piekļuves atslēgām. Ja pazaudēsi visas piekļuves atslēgas, vari zaudēt piekļuvi kontam. Tev tiks saglabāti rezerves kodi, lai tev joprojām būtu veids, kā piekļūt."
+
+#: src/features/stream/StreamPage.tsx
+msgid "You'll see what people say from now on, until you go offline. There's no history to scroll back to, for anyone."
+msgstr ""
 
 #. Plutonium page text for members on a self-hosted instance. premiumProductName is the paid tier name set by the instance.
 #: src/features/premium/components/plutonium_page/PlutoniumPageMessages.ts
