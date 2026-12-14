@@ -129,6 +129,12 @@ export const MessageProxyResponse = z
 		pronouns: z.string().nullish().describe('The tupper pronouns'),
 		system_tag: z.string().nullish().describe('Tag shown after the tupper name'),
 		font: z.string().nullish().describe('Sparkcord name font id of the tupper'),
+		author: z
+			.lazy(() => UserPartialResponse)
+			.nullish()
+			.describe(
+				'The account that sent the message. The message itself names the tupper as its author, like a webhook message, so clients without tuppers show it right',
+			),
 	})
 	.describe('Sparkcord: present when the message was sent through a tupper (proxy member)');
 

@@ -26,6 +26,7 @@ import {
 	setChannelAutoproxy,
 	setChannelLatch,
 } from '@app/api/tupper/TupperChannelAutoproxy';
+import {storedTupperAvatars, storeTupperAvatar} from '@app/api/tupper/TupperAvatar';
 import {matchProxyTags, normalizeProxyTag, type ProxyTag} from '@app/api/tupper/TupperProxyMatcher';
 import {getTupperRepository, type TupperRepository} from '@app/api/tupper/TupperRepository';
 import type {
@@ -40,6 +41,7 @@ import type {MessageResponse} from '@fluxer/schema/src/domains/message/MessageRe
 import {isNameFontId} from '@fluxer/constants/src/NameFonts';
 
 export const MAX_TUPPERS_PER_USER = 1000;
+const AVATAR_WAIT_MS = 2500;
 const AUTOPROXY_MODES: ReadonlySet<string> = new Set(['off', 'front', 'latch']);
 
 export interface TupperResponse {
@@ -78,6 +80,7 @@ export interface MessageProxyResponse {
 	pronouns: string | null;
 	system_tag: string | null;
 	font: string | null;
+	author?: MessageResponse['author'];
 }
 
 export interface TupperSystemResponse {
@@ -255,6 +258,31 @@ export function toMessageProxyResponse(row: TupperMessageRow): MessageProxyRespo
 		pronouns: row.pronouns,
 		system_tag: row.system_tag,
 		font: row.font ?? null,
+	};
+}
+
+/**
+ * A message as sent by its tupper. Clients that don't know tuppers treat it like a webhook
+ * message: they show the author that comes with it. That author needs an id of its own (the
+ * tupper's): with the sender's id, the gateway and clients would rename the sender to the
+ * tupper everywhere. Sparkcord puts the sender back from `proxy.author`.
+ */
+function asTupperMessage<T extends MessageResponse>(message: T, row: TupperMessageRow, avatars: Map<string, string>): T {
+	const tupperId = row.tupper_id.toString();
+	const name = row.system_tag ? `${row.name} ${row.system_tag}` : row.name;
+	return {
+		...message,
+		webhook_id: tupperId,
+		author: {
+			id: tupperId,
+			username: name,
+			discriminator: '0000',
+			global_name: null,
+			avatar: avatars.get(`${tupperId} ${row.avatar_url}`) ?? null,
+			avatar_color: row.color,
+			flags: 0,
+		},
+		proxy: {...toMessageProxyResponse(row), author: message.author},
 	};
 }
 
@@ -673,7 +701,15 @@ export class TupperService {
 	}
 
 	async recordProxiedMessage(row: TupperMessageRow): Promise<void> {
-		await this.repo.recordMessage(row);
+		// The picture has to be stored before the message goes out, or other clients show the
+		// message without it. Usually it already is; don't hold a message up for a slow site.
+		await Promise.all([
+			this.repo.recordMessage(row),
+			Promise.race([
+				storeTupperAvatar(row.tupper_id.toString(), row.avatar_url),
+				new Promise((resolve) => setTimeout(resolve, AVATAR_WAIT_MS)),
+			]),
+		]);
 	}
 
 	async forgetMessage(channelId: ChannelID, messageId: MessageID): Promise<void> {
@@ -682,7 +718,7 @@ export class TupperService {
 
 	/**
 	 * Adds `proxy` to every message (and referenced message) that was sent through a
-	 * tupper. Failures are logged and the responses are returned unchanged, so a
+	 * tupper, and names the tupper as its author (see asTupperMessage). Failures are logged and the responses are returned unchanged, so a
 	 * tupper problem can never break message delivery.
 	 */
 	async enrichResponses<T extends MessageResponse>(responses: Array<T>): Promise<Array<T>> {
@@ -699,26 +735,30 @@ export class TupperService {
 				collect(response);
 				collect(response.referenced_message as MessageResponse | null | undefined);
 			}
-			const found = new Map<string, MessageProxyResponse>();
+			const found = new Map<string, TupperMessageRow>();
 			await Promise.all(
 				Array.from(byChannel.entries()).map(async ([channelId, ids]) => {
 					const rows = await this.repo.findMessages(
 						createChannelID(BigInt(channelId)),
 						Array.from(ids, (id) => createMessageID(BigInt(id))),
 					);
-					for (const row of rows) found.set(row.message_id.toString(), toMessageProxyResponse(row));
+					for (const row of rows) found.set(row.message_id.toString(), row);
 				}),
 			);
 			if (found.size === 0) return responses;
+			const avatars = await storedTupperAvatars(
+				Array.from(found.values(), (row) => ({tupperId: row.tupper_id.toString(), url: row.avatar_url})),
+			);
 			return responses.map((response) => {
-				const proxy = found.get(response.id);
+				const row = found.get(response.id);
 				const referenced = response.referenced_message as MessageResponse | null | undefined;
-				const referencedProxy = referenced ? found.get(referenced.id) : undefined;
-				if (!proxy && !referencedProxy) return response;
+				const referencedRow = referenced ? found.get(referenced.id) : undefined;
+				if (!row && !referencedRow) return response;
 				return {
-					...response,
-					...(proxy ? {proxy} : {}),
-					...(referenced && referencedProxy ? {referenced_message: {...referenced, proxy: referencedProxy}} : {}),
+					...(row ? asTupperMessage(response, row, avatars) : response),
+					...(referenced && referencedRow
+						? {referenced_message: asTupperMessage(referenced, referencedRow, avatars)}
+						: {}),
 				};
 			});
 		} catch (error) {

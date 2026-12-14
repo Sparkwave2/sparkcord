@@ -36,6 +36,27 @@ export function isTupperCommand(content: string): boolean {
 	return content.trim().toLowerCase().startsWith(TUPPER_COMMAND_PREFIX);
 }
 
+/**
+ * Tupper messages arrive with the tupper as their author, like webhook messages, for clients
+ * that don't know tuppers. Puts the account that sent it back as the author, which the rest
+ * of the app works with; the tupper is in `proxy`.
+ */
+export function restoreTupperSender<
+	T extends {author?: unknown; webhook_id?: string | null; proxy?: MessageProxyResponse | null},
+>(message: T): T {
+	const sender = message.proxy?.author;
+	let restored = message;
+	if (sender) {
+		const {author: _sender, ...proxy} = message.proxy!;
+		restored = {...message, author: sender, webhook_id: undefined, proxy};
+	}
+	const referenced = (message as {referenced_message?: T | null}).referenced_message;
+	if (referenced?.proxy?.author) {
+		restored = {...restored, referenced_message: restoreTupperSender(referenced)};
+	}
+	return restored;
+}
+
 export function getProxyDisplayName(proxy: Pick<MessageProxyResponse, 'name' | 'system_tag'>): string {
 	return proxy.system_tag ? `${proxy.name} ${proxy.system_tag}` : proxy.name;
 }

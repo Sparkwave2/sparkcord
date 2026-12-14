@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {restoreTupperSender} from '@app/features/tupper/TupperShared';
 import {recordGatewayLatency} from '@app/features/latency/ConnectionLatency';
 import {flushBootHydration} from '@app/features/boot_state/BootHydration';
 import {afterBootReveal, isBootRevealHeld} from '@app/features/boot_state/BootReveal';
@@ -1036,6 +1037,10 @@ export class GatewaySocket extends EventEmitter<GatewaySocketEvents> {
 
 	private handleDispatchPayload(payload: GatewayPayload, retainedByteSize: number): void {
 		if (!payload.t) return;
+		// Sparkcord: here, so unread counts and notifications also know who really sent it.
+		if ((payload.t === 'MESSAGE_CREATE' || payload.t === 'MESSAGE_UPDATE') && payload.d) {
+			payload.d = restoreTupperSender(payload.d as Parameters<typeof restoreTupperSender>[0]);
+		}
 		switch (payload.t) {
 			case 'READY': {
 				const data = payload.d as {

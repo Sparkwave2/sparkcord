@@ -32,7 +32,7 @@ import type {
 	ReactionEmoji,
 	Message as WireMessage,
 } from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
-import {getProxyDisplayName} from '@app/features/tupper/TupperShared';
+import {getProxyDisplayName, restoreTupperSender} from '@app/features/tupper/TupperShared';
 import type {MessageCreatePoll, MessagePollResponse} from '@fluxer/schema/src/domains/message/PollSchemas';
 
 export type MessagePoll = Omit<MessagePollResponse, 'results'>;
@@ -191,7 +191,8 @@ export class Message {
 	readonly _pollRequest?: MessageCreatePoll;
 	readonly stickers?: ReadonlyArray<MessageStickerItem>;
 
-	constructor(message: MessageInput, options?: MessageRecordOptions) {
+	constructor(input: MessageInput, options?: MessageRecordOptions) {
+		const message = restoreTupperSender(input);
 		this.instanceId = options?.instanceId ?? RuntimeConfig.localInstanceDomain;
 		const shouldCacheAuthor = !message.webhook_id;
 		if (!options?.skipUserCache) {
