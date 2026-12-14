@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// End-to-end check of tuppers against the local stack started by dev.sh.
+// End-to-end check of tuppers against the local server started by dev.sh.
 // Signs in with a test account you created (see ensureAccount), then exercises
 // tupper create/import/proxy/latch/edit/export over the real API and gateway.
 // Note: it deletes that account's existing tuppers first.
@@ -12,7 +12,7 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const DEV_DIR = dirname(fileURLToPath(import.meta.url));
-const STACK_DIR = join(DEV_DIR, 'stack');
+const STACK_DIR = join(DEV_DIR, 'server');
 const ACCOUNT_FILE = join(STACK_DIR, 'test-account.json');
 const ORIGIN = process.env.SPARKCORD_ORIGIN ?? 'http://localhost:8090';
 const API = `${ORIGIN}/api/v1`;

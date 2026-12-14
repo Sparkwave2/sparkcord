@@ -2,7 +2,7 @@
 
 import {createHash} from 'node:crypto';
 import type {ChannelID, GuildID, MessageID, UserID, WebhookID} from '@app/api/BrandedTypes';
-import {createMessageID, createUserID} from '@app/api/BrandedTypes';
+import {createMessageID, createRoleID, createUserID} from '@app/api/BrandedTypes';
 import type {ChannelRepository} from '@app/api/channel/ChannelRepository';
 import type {CrosspostedMessageKey} from '@app/api/channel/repositories/CrosspostedMessageRepository';
 import {dispatchChannelEvent} from '@app/api/channel/services/ChannelGatewayDispatch';
@@ -24,6 +24,7 @@ import {
 	purgeMessageAttachments,
 } from '@app/api/channel/services/message/MessageHelpers';
 import type {MessagePersistenceService} from '@app/api/channel/services/message/MessagePersistenceService';
+import {createMessageResponseDataService} from '@app/api/channel/services/message/MessageResponseDataService';
 import type {MessageSearchService} from '@app/api/channel/services/message/MessageSearchService';
 import {MessageWriteLock} from '@app/api/channel/services/message/MessageWriteLock';
 import {checkCrosspostContentRules} from '@app/api/channel/utils/CrosspostContentRules';
@@ -52,7 +53,7 @@ import type {LimitConfigService} from '@app/api/limits/LimitConfigService';
 import type {Channel} from '@app/api/models/Channel';
 import type {Message} from '@app/api/models/Message';
 import type {Webhook} from '@app/api/models/Webhook';
-import {deleteMessageSearchDocuments} from '@app/api/search/MessageSearchIndexCleanup';
+import {queueMessageSearchDocumentDeletion} from '@app/api/search/MessageSearchIndexCleanup';
 import type {UserRepository} from '@app/api/user/repositories/UserRepository';
 import {compareText} from '@app/api/utils/StringComparison';
 import type {WebhookRepository} from '@app/api/webhook/WebhookRepository';
@@ -70,10 +71,16 @@ import {
 	SENDABLE_MESSAGE_FLAGS,
 	WebhookTypes,
 } from '@fluxer/constants/src/ChannelConstants';
-import {GuildFeatures, GuildOperations} from '@fluxer/constants/src/GuildConstants';
+import {
+	GuildFeatures,
+	GuildOperations,
+	ROLES_PAGE_MENTION_PLAIN_TEXT,
+	ROLES_PAGE_MENTION_TOKEN,
+} from '@fluxer/constants/src/GuildConstants';
 import {THREAD_MESSAGE_FLAG_MASK} from '@fluxer/constants/src/ThreadConstants';
 import {ContentBlockedError} from '@fluxer/errors/src/domains/content/ContentBlockedError';
 import {UnknownGuildError} from '@fluxer/errors/src/domains/guild/UnknownGuildError';
+import {MESSAGE_MARKDOWN_PARSER_FLAGS} from '@fluxer/markdown_parser/ts/ParserFlags';
 import type {GuildResponse} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
 import type {ICacheService} from '@pkgs/cache/src/ICacheService';
 
@@ -190,6 +197,14 @@ function crosspostSourceFingerprint(source: Message): string {
 	return createHash('sha256')
 		.update(JSON.stringify(toStableValue(state)))
 		.digest('hex');
+}
+
+const MARKDOWN_ESCAPABLE_PATTERN = /[[\]()\\*_~`@#|:<>-]/g;
+const PLAIN_ROLES_PAGE_MENTION = ROLES_PAGE_MENTION_PLAIN_TEXT.replace(MARKDOWN_ESCAPABLE_PATTERN, '\\$&');
+
+function plainRoleMention(name: string): string {
+	const label = name.startsWith('@') ? name : `@${name}`;
+	return label.replace(MARKDOWN_ESCAPABLE_PATTERN, '\\$&');
 }
 
 function isGuildUnavailable(guild: GuildResponse): boolean {
@@ -453,7 +468,7 @@ export class CrosspostDeliveryService {
 	private async announceCopy(channel: Channel, copy: Message): Promise<void> {
 		await dispatchMessageCreateBroadcast({gatewayService: this.deps.gatewayService, channel, message: copy});
 		if (channel.indexedAt != null) {
-			void this.deps.searchService.indexMessage(copy, false);
+			this.deps.searchService.indexMessage(copy, false);
 		}
 	}
 
@@ -579,7 +594,7 @@ export class CrosspostDeliveryService {
 			message: result.updated,
 		});
 		if (target.channel.indexedAt != null) {
-			void this.deps.searchService.updateMessageIndex(result.updated);
+			this.deps.searchService.updateMessageIndex(result.updated);
 		}
 	}
 
@@ -615,7 +630,7 @@ export class CrosspostDeliveryService {
 		if (!channel) return;
 		await dispatchMessageUpdateBroadcast({gatewayService: this.deps.gatewayService, channel, message: updated});
 		if (channel.indexedAt != null) {
-			void this.deps.searchService.updateMessageIndex(updated);
+			this.deps.searchService.updateMessageIndex(updated);
 		}
 	}
 
@@ -678,7 +693,7 @@ export class CrosspostDeliveryService {
 					message: outcome.updated,
 				});
 				if (channel.indexedAt != null) {
-					void this.deps.searchService.updateMessageIndex(outcome.updated);
+					this.deps.searchService.updateMessageIndex(outcome.updated);
 				}
 			}
 		}
@@ -717,7 +732,7 @@ export class CrosspostDeliveryService {
 				data: {channel_id: channel.id.toString(), id: removed.id.toString()},
 			});
 		}
-		await deleteMessageSearchDocuments([removed.id], {context: {source: 'crosspost_purge'}});
+		queueMessageSearchDocumentDeletion([removed.id], {context: {source: 'crosspost_purge'}});
 		await crossposts.delete(key);
 	}
 
@@ -743,7 +758,7 @@ export class CrosspostDeliveryService {
 				data: {channel_id: channelId.toString(), id: messageId.toString()},
 			});
 		}
-		await deleteMessageSearchDocuments([messageId], {context: {source: 'crosspost_family_purge'}});
+		queueMessageSearchDocumentDeletion([messageId], {context: {source: 'crosspost_family_purge'}});
 	}
 
 	private async buildCopyPayload(
@@ -785,13 +800,42 @@ export class CrosspostDeliveryService {
 		return {
 			kind: 'ready',
 			payload: {
-				content: message.content,
+				content: await this.contentWithPlainGuildMentions(source),
 				flags: MessageFlags.IS_CROSSPOST | (message.flags & SENDABLE_MESSAGE_FLAGS),
 				attachments,
 				embeds,
 				stickerItems: message.stickers.map((sticker) => sticker.toMessageStickerItem()),
 			},
 		};
+	}
+
+	private async contentWithPlainGuildMentions(source: CrosspostSourceContext): Promise<string | null> {
+		const content = source.message.content;
+		if (!content?.includes('<') || !source.channel.guildId) return content;
+		const withRoles = await this.contentWithPlainRoleMentions(content, source.channel.guildId);
+		return withRoles.replaceAll(ROLES_PAGE_MENTION_TOKEN, PLAIN_ROLES_PAGE_MENTION);
+	}
+
+	private async contentWithPlainRoleMentions(content: string, guildId: GuildID): Promise<string> {
+		const [refs] = await createMessageResponseDataService().analyzeContents([content], MESSAGE_MARKDOWN_PARSER_FLAGS);
+		const roleMentions = (refs?.mention_tokens ?? []).flatMap((mention) =>
+			mention.kind === 'Role' && mention.id !== null && mention.span !== null
+				? [{id: mention.id, span: mention.span}]
+				: [],
+		);
+		if (roleMentions.length === 0) return content;
+		const roles = await this.deps.guildRepository.listRolesByIds(
+			Array.from(new Set(roleMentions.map((mention) => mention.id)), (id) => createRoleID(BigInt(id))),
+			guildId,
+		);
+		const names = new Map(roles.map((role) => [role.id.toString(), role.name]));
+		let result = content;
+		for (const {id, span} of roleMentions.sort((a, b) => b.span[0] - a.span[0])) {
+			const name = names.get(id);
+			if (name === undefined) continue;
+			result = result.slice(0, span[0]) + plainRoleMention(name) + result.slice(span[1]);
+		}
+		return result;
 	}
 
 	private isBlocked(source: CrosspostSourceContext): boolean {
@@ -836,6 +880,7 @@ export class CrosspostDeliveryService {
 	private targetAcceptsFlaggedMedia(target: CrosspostTarget): boolean {
 		return this.contentService.isNSFWContentAllowed({
 			channel: target.channel,
+			parentCategory: target.parent,
 			guild: target.guild,
 			member: null,
 			isBot: false,

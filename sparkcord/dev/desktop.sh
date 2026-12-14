@@ -50,7 +50,7 @@ export ELECTRON_ARCH="${ELECTRON_ARCH:-x64}"
 # No auto-updater: there is no Sparkcord update feed.
 export FLUXER_OFFLINE=1
 
-if [ -f "$DEV_DIR/stack/.watching" ]; then
+if [ -f "$DEV_DIR/server/.watching" ]; then
 	echo "dev.sh watch is running. Stop it first." >&2
 	exit 1
 fi

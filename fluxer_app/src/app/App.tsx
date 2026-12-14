@@ -2,8 +2,9 @@
 
 import styles from '@app/app/App.module.css';
 import {router} from '@app/app/Router';
-import {SkipToContentLink} from '@app/app/SkipToContentLink';
+import {AppSkipLinks, SkipToContentLink} from '@app/app/SkipToContentLink';
 import {NekoSprite} from '@app/features/accessibility/components/NekoSprite';
+import {ScreenReaderAnnouncer} from '@app/features/accessibility/components/ScreenReaderAnnouncer';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import AccountEngine from '@app/features/account_engine/state/AccountEngine';
 import {DndContext} from '@app/features/app/components/layout/DndContext';
@@ -18,6 +19,7 @@ import {useKeybindManager} from '@app/features/app/hooks/useKeybindManager';
 import {useNativePlatform} from '@app/features/app/hooks/useNativePlatform';
 import {usePlatformClasses} from '@app/features/app/hooks/usePlatformClasses';
 import {useServiceWorkerBadge} from '@app/features/app/hooks/useServiceWorkerBadge';
+import DownloadsStore from '@app/features/app/state/DownloadsStore';
 import {getInstanceBrandStyle, getInstanceCssOrigins} from '@app/features/app/state/InstanceBrandStyle';
 import {type LayoutVariant, LayoutVariantProvider} from '@app/features/app/state/LayoutVariantContext';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
@@ -25,6 +27,7 @@ import RuntimeCrash from '@app/features/app/state/RuntimeCrash';
 import {afterBootReveal} from '@app/features/boot_state/BootReveal';
 import BootStateRestore from '@app/features/boot_state/BootStateRestore';
 import {showMyselfTypingHelper} from '@app/features/devtools/utils/ShowMyselfTypingHelper';
+import FavoritesRollout from '@app/features/favorites/state/FavoritesRollout';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import {AppI18nProvider} from '@app/features/i18n/components/AppI18nProvider';
 import MemberSidebar from '@app/features/member/state/MemberSidebar';
@@ -127,6 +130,10 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 		return () => showMyselfTypingHelper.stop();
 	}, []);
 	useEffect(() => {
+		DownloadsStore.subscribe();
+		return DownloadsStore.unsubscribe;
+	}, []);
+	useEffect(() => {
 		let active = true;
 		AccountEngine.start();
 		let disposeBootStateWriter: (() => void) | null = null;
@@ -193,6 +200,7 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 	useDocumentClassToggle('mobile-layout', MobileLayout.platformMobileDetected || MobileLayout.enabled);
 	useDocumentClassToggle(UNFOCUSED_FULLY_INTERACTIVE_CLASS, stayInteractiveWhenUnfocused);
 	useDocumentClassToggle('windows-fluxer-sans', WindowsFont.useFluxerSans);
+	useDocumentClassToggle('favorites-enabled', FavoritesRollout.enabled);
 	useDesktopAllowTransparency(isNative);
 	useWindowEventListeners();
 	useRemScaleTracking();
@@ -234,17 +242,22 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 		<LayoutVariantProvider value={layoutVariantContextValue} data-flx="app.app.app-wrapper.layout-variant-provider">
 			<SVGMasks data-flx="app.app.app-wrapper.svg-masks" />
 			<VoiceLiveKitRoot data-flx="app.app.app-wrapper.voice-live-kit-root">
+				{isNative && !useSystemTitleBar && !isRootDocumentFullscreen && (
+					<NativeTitlebar platform={platform} data-flx="app.app.app-wrapper.native-titlebar" />
+				)}
 				<div ref={ringsContainerRef} className={styles.appContainer} data-flx="app.app.app-wrapper.app-container">
 					<FocusRingScope containerRef={ringsContainerRef} data-flx="app.app.app-wrapper.focus-ring-scope">
-						<SkipToContentLink data-flx="app.app.app-wrapper.skip-to-content-link" />
-						{isNative && !useSystemTitleBar && !isRootDocumentFullscreen && (
-							<NativeTitlebar platform={platform} data-flx="app.app.app-wrapper.native-titlebar" />
+						{isAuthLayout ? (
+							<SkipToContentLink data-flx="app.app.app-wrapper.skip-to-content-link" />
+						) : (
+							<AppSkipLinks data-flx="app.app.app-wrapper.app-skip-links" />
 						)}
 						{children}
 					</FocusRingScope>
 				</div>
 				<div className={styles.overlayScope} data-flx="app.app.app-wrapper.overlay-scope">
 					<NekoSprite data-flx="app.app.app-wrapper.neko-sprite" />
+					<ScreenReaderAnnouncer data-flx="app.app.app-wrapper.screen-reader-announcer" />
 					<div
 						id={QUICK_SWITCHER_PORTAL_ID}
 						className={styles.quickSwitcherPortal}

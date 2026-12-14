@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The local Sparkcord test server, started by dev.sh: one container with all of Fluxer and
+# Sparkcord, plus two small helpers for peer-to-peer file sharing. Settings and secrets are
+# in server/ (git-ignored). For a real server, see sparkcord/UPDATE_SERVER.md.
+
+name: sparkcord-local
+
+services:
+  fluxer:
+    image: ${SPARKCORD_IMAGE:-sparkcord/fluxer:dev}
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 130s
+    env_file: server/fluxer.env
+    environment:
+      FLUXER_INSTALL_METHOD: compose
+    ports:
+      - "127.0.0.1:${SPARKCORD_PORT:-8090}:80"
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - data:/var/lib/fluxer
+      - ./caddy.d:/etc/fluxer/caddy.d:ro
+
+  # Peer-to-peer file sharing: WebTorrent tracker and ICE (STUN/TURN) config, routed by the
+  # edge at /tracker and /tracker-ice (see caddy.d/sparkcord-tracker.caddy).
+  tracker:
+    build: tracker
+    image: sparkcord/tracker:dev
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      STUN_PRIMARY: ${FLUXER_LIVEKIT_STUN_PRIMARY:-stun.l.google.com:19302}
+      STUN_SECONDARY: ${FLUXER_LIVEKIT_STUN_SECONDARY:-stun1.l.google.com:19302}
+      TURN_SERVERS: ${FLUXER_LIVEKIT_TURN_SERVERS:-[]}
+      DEBUG: ${SPARKCORD_TRACKER_DEBUG:-}
+      TURN_SECRET: ${SPARKCORD_TURN_SECRET:?run sparkcord/dev/dev.sh up}
+      TURN_PORT: ${SPARKCORD_TURN_PORT:-3478}
+
+  # TURN relay for peer-to-peer file sharing, for when two browsers can't reach each other
+  # directly (same computer, strict routers). Both sides relay through it, so only the
+  # listening port is published. Credentials are short-lived, made by the tracker.
+  turn:
+    image: coturn/coturn:4.6.3-alpine
+    restart: unless-stopped
+    ports:
+      - "${SPARKCORD_TURN_PORT:-3478}:3478/udp"
+      - "${SPARKCORD_TURN_PORT:-3478}:3478/tcp"
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${SPARKCORD_TURN_SECRET:?run sparkcord/dev/dev.sh up}
+      - --realm=sparkcord
+      - --fingerprint
+      - --no-tls
+      - --no-dtls
+      - --no-cli
+      - --no-multicast-peers
+
+volumes:
+  data:
+    name: sparkcord-local-data

@@ -16,13 +16,16 @@ import {FileSizeTooLargeModal} from '@app/features/messaging/components/alerts/F
 import {MessageSendFailedModal} from '@app/features/messaging/components/alerts/MessageSendFailedModal';
 import {MessageSendTooQuickModal} from '@app/features/messaging/components/alerts/MessageSendTooQuickModal';
 import {
+	getMessageLocalSendWaitMs,
 	type MessageLocalSendRateLimitState,
 	resolveMessageLocalSendRateLimitDecision,
 	resolveMessageQueueRequestOutcomeDecision,
 	resolveMessageQueueSendExecutionDecision,
 } from '@app/features/messaging/state/MessageQueueStateMachine';
+import PollsRollout, {POLLS_UNAVAILABLE_DESCRIPTOR} from '@app/features/messaging/state/PollsRollout';
 import {planTextareaAttachmentCancellation} from '@app/features/messaging/state/TextareaAttachmentUploadCancellation';
 import {
+	abortMultipartAttachmentUploads,
 	canUsePresignedAttachmentUploads,
 	completeMultipartAttachmentUploads,
 	type MultipartAttachmentUpload,
@@ -66,6 +69,7 @@ import type {
 	MessageReference,
 	MessageStickerItem,
 } from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
+import type {MessageCreatePoll} from '@fluxer/schema/src/domains/message/PollSchemas';
 import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {reaction} from 'mobx';
@@ -74,6 +78,12 @@ const YOUR_MESSAGE_COULD_NOT_BE_DELIVERED_THIS_IS_DESCRIPTOR = msg({
 	message:
 		"Your message could not be delivered. This is usually because you don't share a community with the recipient or the recipient is only accepting direct messages from friends. You may also need to adjust your own direct message privacy settings in {directMessagePrivacySettingsPath}.",
 	comment: 'Label in the message queue state.',
+});
+const COMMUNITY_MEMBER_DMS_DISABLED_DESCRIPTOR = msg({
+	message:
+		"Your message could not be delivered. A community you share with this person has turned off direct messages between members who aren't friends.",
+	comment:
+		'System message in a DM after a send fails because the only community the two people share has turned off direct messages between members who are not friends.',
 });
 const YOUR_MESSAGE_COULD_NOT_BE_DELIVERED_YOU_NEED_DESCRIPTOR = msg({
 	message: 'Your message could not be delivered. You need to claim your account to send direct messages.',
@@ -125,6 +135,7 @@ interface SendMessagePayload extends BaseMessagePayload {
 	flags?: number;
 	favoriteMemeId?: string;
 	stickers?: Array<MessageStickerItem>;
+	poll?: MessageCreatePoll;
 	tts?: boolean;
 }
 
@@ -224,6 +235,10 @@ function isFileTooLargeError(error: HttpError): boolean {
 
 function isDMRestrictedError(error: HttpError): boolean {
 	return getApiErrorBody(error)?.code === APIErrorCodes.CANNOT_SEND_MESSAGES_TO_USER;
+}
+
+function isCommunityMemberDmsDisabledError(error: HttpError): boolean {
+	return getApiErrorBody(error)?.code === APIErrorCodes.COMMUNITY_MEMBER_DMS_DISABLED;
 }
 
 function getUnclaimedAccountErrorCode(error: HttpError): string | undefined {
@@ -328,6 +343,18 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 		}
 		this.localSendReservations.set(reservationKey, now + LOCAL_SEND_RESERVATION_TTL_MS);
 		return true;
+	}
+
+	localSendWaitMs(channelId: string): number {
+		const state = this.localSendLimiters.get(channelId);
+		if (state === undefined) return 0;
+		return getMessageLocalSendWaitMs({
+			...state,
+			now: Date.now(),
+			maxSends: LOCAL_SEND_RATE_LIMIT_MAX_SENDS,
+			windowMs: LOCAL_SEND_RATE_LIMIT_WINDOW_MS,
+			blockMs: LOCAL_SEND_RATE_LIMIT_BLOCK_MS,
+		});
 	}
 
 	consumeLocalSendReservation(channelId: string, nonce: string): boolean {
@@ -798,7 +825,7 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 				});
 			} catch (error) {
 				if (isAbortError(error)) {
-					this.abortRemainingMultipartUploads(channelId, multipartUploadsToComplete);
+					abortMultipartAttachmentUploads(channelId, multipartUploadsToComplete);
 					return null;
 				}
 				if (exceedsMultipartFallbackRequestSize(files)) {
@@ -811,7 +838,7 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 				}
 				logger.warn('Presigned attachment upload failed; falling back to multipart message upload', error);
 				CloudUpload.updateSendingProgress(nonce, 0);
-				this.abortRemainingMultipartUploads(channelId, multipartUploadsToComplete);
+				abortMultipartAttachmentUploads(channelId, multipartUploadsToComplete);
 				return {attachments: rawAttachments, files};
 			}
 			if (multipartUploadsToComplete.length > 0) {
@@ -882,6 +909,7 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 			flags: payload.flags,
 			favoriteMemeId: payload.favoriteMemeId,
 			stickers: payload.stickers,
+			poll: payload.poll,
 			tts: payload.tts,
 		});
 		// Sparkcord: say so when this message is sent on a slow connection.
@@ -957,13 +985,6 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 		} finally {
 			this.abortControllers.delete(nonce);
 		}
-	}
-
-	private abortRemainingMultipartUploads(channelId: string, uploads: Array<MultipartAttachmentUpload>): void {
-		if (uploads.length === 0) return;
-		logger.debug(
-			`Leaving ${uploads.length} multipart ${uploads.length === 1 ? 'upload' : 'uploads'} for server to GC in channel ${channelId}`,
-		);
 	}
 
 	private async sendMultipartMessage(
@@ -1059,6 +1080,11 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 			this.showErrorModal(error, channelId, hasAttachments);
 			return;
 		}
+		if (isCommunityMemberDmsDisabledError(error)) {
+			const systemMessage = createSystemMessage(channelId, i18n._(COMMUNITY_MEMBER_DMS_DISABLED_DESCRIPTOR));
+			MessageCommands.createOptimistic(channelId, systemMessage.toJSON());
+			return;
+		}
 		if (isDMRestrictedError(error)) {
 			const directMessagePrivacySettingsPath = formatUserSettingsPath(i18n, 'privacy_safety', 'communication');
 			const systemMessage = createSystemMessage(
@@ -1099,6 +1125,12 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 			) {
 				showDmActionErrorModal(error);
 			}
+			return;
+		}
+		if (getApiErrorBody(error)?.code === APIErrorCodes.POLLS_UNAVAILABLE) {
+			PollsRollout.handleUnavailable();
+			const systemMessage = createSystemMessage(channelId, i18n._(POLLS_UNAVAILABLE_DESCRIPTOR));
+			MessageCommands.createOptimistic(channelId, systemMessage.toJSON());
 			return;
 		}
 		if (getApiErrorBody(error)?.code === APIErrorCodes.CONTENT_BLOCKED) {

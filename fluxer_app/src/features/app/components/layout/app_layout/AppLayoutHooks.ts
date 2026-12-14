@@ -6,7 +6,6 @@ import {
 	type NagbarState,
 	NagbarType,
 } from '@app/features/app/components/layout/app_layout/AppLayoutTypes';
-import {useAndroidAppNagbarStarted} from '@app/features/app/components/layout/app_layout/nagbars/AndroidAppNagbarSchedule';
 import {
 	useInstanceNoticeRefresh,
 	useVisibleInstanceNotice,
@@ -23,7 +22,6 @@ import Channels from '@app/features/channel/state/Channels';
 import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import * as NotificationUtils from '@app/features/notification/utils/NotificationUtils';
-import {isIOSMobileOrTabletUserAgent} from '@app/features/platform/notifications/NotificationAlertOptions';
 import {resolvePriceAnnouncementCampaign} from '@app/features/premium/config/PriceAnnouncementCampaign';
 import {resolvePurchaseAccountState} from '@app/features/premium/hooks/usePurchaseAccountGate';
 import PremiumState from '@app/features/premium/state/PremiumState';
@@ -41,6 +39,7 @@ import {isUnclaimedNagbarSnoozed} from '@app/features/ui/state/UnclaimedNagbarSn
 import {hasUnavailableElectronNativeContext, isDesktop, isNativeWindows} from '@app/features/ui/utils/NativeUtils';
 import {isStandalonePwa} from '@app/features/ui/utils/PwaUtils';
 import StatusPage from '@app/features/user/state/StatusPage';
+import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import {needsEmailConfirmation} from '@app/features/user/utils/AccountGates';
 import VoiceRuntime, {useVoiceRuntimeVersion} from '@app/features/voice/engine/VoiceRuntime';
@@ -94,6 +93,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 	const voiceEngineV2Model = VoiceRuntime.voiceEngineV2Model;
 	const user = Users.currentUser;
 	const nagbarState = Nagbar;
+	const syncedDismissalsLoaded = UserSettings.isHydrated();
 	const premiumOverrideType = DeveloperOptions.premiumTypeOverride;
 	const premiumWillCancel = user?.premiumWillCancel ?? false;
 	const isMockPremium = premiumOverrideType != null && premiumOverrideType > 0;
@@ -201,15 +201,13 @@ export const useNagbarConditions = (): NagbarConditions => {
 	const canShowDesktopDownload = (() => {
 		if (nagbarState.forceHideDesktopDownload) return false;
 		if (nagbarState.forceDesktopDownload) return true;
-		return isDesktopBrowser && !nagbarState.desktopDownloadDismissed;
+		return isDesktopBrowser && syncedDismissalsLoaded && !nagbarState.desktopDownloadDismissed;
 	})();
-	const androidAppNagbarStarted = useAndroidAppNagbarStarted();
-	const canShowAndroidApp = (() => {
-		if (nagbarState.forceHideAndroidApp) return false;
-		if (nagbarState.forceAndroidApp) return true;
+	const canShowMobileApp = (() => {
+		if (nagbarState.forceHideMobileApp) return false;
+		if (nagbarState.forceMobileApp) return true;
 		if (hasBrokenElectronNativeContext) return false;
-		if (isIOSMobileOrTabletUserAgent(navigator.userAgent, navigator.maxTouchPoints)) return false;
-		return androidAppNagbarStarted && !nagbarState.androidAppDismissed;
+		return syncedDismissalsLoaded && !nagbarState.mobileAppDismissed;
 	})();
 	const canShowVisionaryMfa = (() => {
 		if (isSelfHosted) return false;
@@ -217,14 +215,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 		if (nagbarState.forceVisionaryMfa) return true;
 		if (!user) return false;
 		return user.premiumType === UserPremiumTypes.LIFETIME && !user.mfaEnabled && !nagbarState.visionaryMfaDismissed;
-	})();
-	const canShowGuildMembershipCta = (() => {
-		if (nagbarState.forceHideGuildMembershipCta) return false;
-		if (nagbarState.forceGuildMembershipCta) return true;
-		if (!user) return false;
-		if (isSelfHosted) return false;
-		if (user.accountTier !== 'verified') return false;
-		return !nagbarState.guildMembershipCtaDismissed;
 	})();
 	useInstanceNoticeRefresh();
 	const canShowInstanceNotice = useVisibleInstanceNotice() !== null;
@@ -367,7 +357,8 @@ export const useNagbarConditions = (): NagbarConditions => {
 	} else if (nagbarState.forceDesktopNotification) {
 		canShowDesktopNotification = true;
 	} else {
-		canShowDesktopNotification = shouldShowDesktopNotification && !nagbarState.desktopNotificationDismissed;
+		canShowDesktopNotification =
+			shouldShowDesktopNotification && syncedDismissalsLoaded && !nagbarState.desktopNotificationDismissed;
 	}
 	return {
 		canShowBuildEnvironment,
@@ -386,8 +377,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowLegacyPriceOptIn,
 		canShowGiftInventory,
 		canShowDesktopDownload,
-		canShowAndroidApp,
-		canShowGuildMembershipCta,
+		canShowMobileApp,
 		canShowVisionaryMfa,
 		canShowVoiceSessionRestore,
 		needsTermsAcceptance,
@@ -498,21 +488,15 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				dismissible: true,
 			},
 			{
-				type: NagbarType.GUILD_MEMBERSHIP_CTA,
-				priority: 6,
-				visible: conditions.canShowGuildMembershipCta,
-				dismissible: true,
-			},
-			{
 				type: NagbarType.VISIONARY_MFA,
 				priority: 7,
 				visible: conditions.canShowVisionaryMfa,
 				dismissible: true,
 			},
 			{
-				type: NagbarType.ANDROID_APP,
+				type: NagbarType.MOBILE_APP,
 				priority: 7.5,
-				visible: conditions.canShowAndroidApp,
+				visible: conditions.canShowMobileApp,
 				dismissible: true,
 			},
 			{

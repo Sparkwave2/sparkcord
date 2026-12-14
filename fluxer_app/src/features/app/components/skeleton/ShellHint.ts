@@ -170,7 +170,7 @@ function encodeRailItem(item: RememberedSkeletonGuildRailItem): Array<number> {
 
 function resolveSelectedTopRowIndex(pathname: string, rail: SkeletonRailProjection): number {
 	const leadingTopRowCount = flag(rail.fluxerVisible) + flag(rail.favoritesVisible);
-	if ((Routes.isDMRoute(pathname) || Routes.isSpecialPage(pathname)) && rail.fluxerVisible) {
+	if (Routes.isHomeRoute(pathname) && rail.fluxerVisible) {
 		return 0;
 	}
 	if (Routes.isFavoritesRoute(pathname) && rail.favoritesVisible) {
@@ -296,6 +296,7 @@ export function writeShellHint(): void {
 			gn: measuredWidth(guildPresentation?.headerNameWidthPx ?? 0),
 			gd: flag(guildPresentation?.badgeVisible === true),
 			gm: flag(guildChannelList?.membersRowVisible === true),
+			gr: flag(guildChannelList?.rolesRowVisible === true),
 			sr: clampRounded(dmSidebar?.channelRowCount ?? 0, 0, MAX_DM_SIDEBAR_ROWS),
 			sam: shell.sidebar === SkeletonSidebarVariant.DM ? resolveDMActionMask(dmSidebar, mobile) : 0,
 			ss: flag(dmSidebar?.sectionVisible ?? true),

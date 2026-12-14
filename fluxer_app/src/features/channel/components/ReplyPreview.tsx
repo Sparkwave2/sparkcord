@@ -15,12 +15,14 @@ import {TupperPopout} from '@app/features/tupper/TupperPopout';
 import {getProxyDisplayName, proxyColorString} from '@app/features/tupper/TupperShared';
 import MessageReferences, {MessageReferenceState} from '@app/features/messaging/state/MessageReferences';
 import {goToMessage} from '@app/features/messaging/utils/MessageNavigator';
+import {getPollSummary} from '@app/features/messaging/utils/PollUtils';
 import LocalUserSpamOverride from '@app/features/moderation/state/LocalUserSpamOverride';
 import markupStyles from '@app/features/theme/styles/Markup.module.css';
 import styles from '@app/features/theme/styles/Message.module.css';
 import {Avatar} from '@app/features/ui/components/Avatar';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {ArrowBendUpLeftIcon} from '@app/features/ui/icons/DirectionalIcons';
+import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -142,6 +144,12 @@ export const ReplyPreview = observer(
 			referencedMessage.author.id !== Authentication.currentUserId &&
 			LocalUserSpamOverride.isUserMarkedAsSpammer(referencedMessage.author.id, referencedMessage.author.flags);
 		const isCollapsedReferenceRevealed = isMessageRevealed(referencedMessage);
+		const forwardedSnapshot = referencedMessage.content ? undefined : referencedMessage.messageSnapshots?.[0];
+		const previewContent = forwardedSnapshot?.content ?? referencedMessage.content;
+		const replyPoll = forwardedSnapshot ? null : referencedMessage.poll;
+		const previewMentionChannels = forwardedSnapshot
+			? (forwardedSnapshot.mention_channels ?? [])
+			: referencedMessage.mentionChannels;
 		let hiddenReplyReason: string | null = null;
 		if (referencedMessage.blocked && !isCollapsedReferenceRevealed) {
 			hiddenReplyReason = i18n._(REPLY_HIDDEN_BECAUSE_THE_ORIGINAL_AUTHOR_IS_BLOCKED_DESCRIPTOR);
@@ -277,6 +285,7 @@ export const ReplyPreview = observer(
 						longPressWrapperElement="span"
 						data-flx="channel.reply-preview.preloadable-user-popout--2"
 					>
+						<FocusRing offset={-2} data-flx="channel.reply-preview.replied-username-focus-ring">
 						<span
 							className={styles.repliedUsername}
 							style={
@@ -288,6 +297,8 @@ export const ReplyPreview = observer(
 							}
 							data-user-id={referencedMessage.author.id}
 							data-guild-id={resolvedGuildId}
+							role="button"
+							tabIndex={KeyboardMode.keyboardModeEnabled ? 0 : undefined}
 							data-flx="channel.reply-preview.replied-username"
 						>
 							<FontSpan font={referencedMessage.proxy?.font}>
@@ -304,12 +315,14 @@ export const ReplyPreview = observer(
 	</NameFont>
 	</FontSpan>
 						</span>
+						</FocusRing>
 					</PreloadableUserPopout>
 				)}
 				<FocusRing offset={-2} data-flx="channel.reply-preview.focus-ring">
 					<button
 						type="button"
 						className={clsx(styles.repliedTextPreview, styles.unstyled)}
+						dir="auto"
 						onClick={jumpToRepliedMessage}
 						tabIndex={0}
 						onKeyDown={(e) => {
@@ -320,19 +333,19 @@ export const ReplyPreview = observer(
 						}}
 						data-flx="channel.reply-preview.replied-text-preview.jump-to-replied-message.button"
 					>
-						{referencedMessage.content ? (
+						{previewContent ? (
 							<span
 								className={clsx(styles.repliedTextContent, markupStyles.markup)}
 								data-flx="channel.reply-preview.replied-text-content--2"
 							>
 								<SafeMarkdown
-									content={referencedMessage.content}
+									content={previewContent}
 									options={{
 										context: MarkdownContext.RESTRICTED_INLINE_REPLY,
 										messageId: referencedMessage.id,
 										channelId,
 										disableInteractions: true,
-										mentionChannels: referencedMessage.mentionChannels,
+										mentionChannels: previewMentionChannels,
 									}}
 									data-flx="channel.reply-preview.safe-markdown"
 								/>
@@ -342,7 +355,9 @@ export const ReplyPreview = observer(
 								className={clsx(styles.repliedTextContent, styles.repliedItalic)}
 								data-flx="channel.reply-preview.replied-text-content--3"
 							>
-								{i18n._(MESSAGE_CONTAINS_ATTACHED_MEDIA_DESCRIPTOR)}
+								{replyPoll
+									? getPollSummary(i18n, replyPoll, referencedMessage.channelId)
+									: i18n._(MESSAGE_CONTAINS_ATTACHED_MEDIA_DESCRIPTOR)}
 							</span>
 						)}
 					</button>

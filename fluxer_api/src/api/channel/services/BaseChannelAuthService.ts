@@ -13,7 +13,6 @@ import {
 	ensurePersonalNotesChannelExists,
 	isPersonalNotesChannelId,
 } from '@app/api/channel/services/PersonalNotesChannelRepair';
-import {assertThreadAllowed} from '@app/api/channel/services/thread/ThreadDenials';
 import {
 	type ContentWarningChannelLike,
 	channelResponseToContentWarningView,
@@ -28,7 +27,7 @@ import {
 	THREAD_ONLY_CHANNEL_TYPES,
 	THREAD_PARENT_CHANNEL_TYPES,
 	type ThreadViewer,
-	viewerActive,
+	userViewerActive,
 } from '@app/api/experiment/ChannelThreadsGate';
 import {isGuildMemberTimedOut, mapGuildToGuildResponse} from '@app/api/guild/GuildModel';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
@@ -131,10 +130,7 @@ export abstract class BaseChannelAuthService {
 		}
 		const channel = await this.channelRepository.channelData.findUnique(channelId);
 		if (!channel) throw new UnknownChannelError();
-		if (
-			THREAD_FEATURE_CHANNEL_TYPES.has(channel.type) &&
-			(channel.guildId === null || !viewerActive(viewer, channel.guildId))
-		) {
+		if (THREAD_FEATURE_CHANNEL_TYPES.has(channel.type) && (channel.guildId === null || !userViewerActive(viewer))) {
 			throw new UnknownChannelError();
 		}
 		if (!channel.guildId) {
@@ -369,22 +365,22 @@ export abstract class BaseChannelAuthService {
 			const allowed = await hasPermission(permission);
 			if (!allowed) throw new MissingPermissionsError();
 		};
-		await checkPermission(Permissions.VIEW_CHANNEL);
+		if (!(await hasPermission(Permissions.VIEW_CHANNEL))) throw new UnknownChannelError();
 		const parentCategory = await this.getParentCategoryContentWarningView({
 			channel,
 			parentChannel: authContextResult.parentChannel,
 		});
-		const isAgeRestricted = computeEffectiveChannelNsfw(
-			channelToContentWarningView(channel),
-			parentCategory,
-			guildResponseToContentWarningView(guildDataResult),
-		);
+		const guildContentWarningView = guildResponseToContentWarningView(guildDataResult);
+		const isAgeRestricted =
+			guildContentWarningView.nsfw ||
+			computeEffectiveChannelNsfw(channelToContentWarningView(channel), parentCategory, guildContentWarningView);
 		if (
 			this.options.validateNsfw &&
 			!skipNsfwValidation &&
 			(channel.type === ChannelTypes.GUILD_TEXT ||
 				channel.type === ChannelTypes.GUILD_ANNOUNCEMENT ||
 				channel.type === ChannelTypes.GUILD_VOICE ||
+				channel.type === ChannelTypes.GUILD_STAGE_VOICE ||
 				channel.type === ChannelTypes.GUILD_LINK ||
 				THREAD_ONLY_CHANNEL_TYPES.has(channel.type)) &&
 			isAgeRestricted
@@ -478,7 +474,7 @@ export abstract class BaseChannelAuthService {
 	}): Promise<AuthenticatedChannel> {
 		const context = await this.resolveThreadPermissionContext({thread: channel, userId});
 		const {guild, member, thread} = context;
-		assertThreadAllowed(canViewThread(thread.actor));
+		if (canViewThread(thread.actor) !== null) throw new UnknownChannelError();
 		const permissions = threadViewPermissions(thread.parentPermissions);
 		const hasPermission = async (permission: bigint): Promise<boolean> => {
 			const allowed = (permissions & permission) === permission;
@@ -493,11 +489,14 @@ export abstract class BaseChannelAuthService {
 				channel: thread.parent,
 				parentChannel: context.parentCategory,
 			});
-			const isAgeRestricted = computeEffectiveChannelNsfw(
-				channelToContentWarningView(thread.parent),
-				parentCategory,
-				guildResponseToContentWarningView(guild),
-			);
+			const guildContentWarningView = guildResponseToContentWarningView(guild);
+			const isAgeRestricted =
+				guildContentWarningView.nsfw ||
+				computeEffectiveChannelNsfw(
+					channelToContentWarningView(thread.parent),
+					parentCategory,
+					guildContentWarningView,
+				);
 			if (isAgeRestricted) {
 				const user = await this.userRepository.findUnique(userId);
 				if (!user) throw new UnknownUserError();

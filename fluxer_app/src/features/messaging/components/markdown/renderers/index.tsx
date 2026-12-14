@@ -57,48 +57,46 @@ const logger = new Logger('MarkdownRenderers');
 export const parse = parseMarkdownContent;
 const MAX_INTERACTIVE_EMOJI_COUNT = 100;
 
-// Sparkcord: built on first use, not at module init. The renderer modules sit in import
-// cycles, and with parallel chunk loading this module can run before LinkRenderer's does,
-// which made startup fail intermittently with "Cannot access '...' before initialization".
-let renderersCache: Record<NodeType, React.ComponentType<RendererProps>> | null = null;
-function getRenderers(): Record<NodeType, React.ComponentType<RendererProps>> {
-	renderersCache ??= createRenderers();
-	return renderersCache;
-}
+type RendererMap = Record<NodeType, React.ComponentType<RendererProps>>;
 
-const createRenderers = () => ({
-	[NodeType.Sequence]: SequenceRenderer,
-	[NodeType.Text]: TextRenderer,
-	[NodeType.Strong]: StrongRenderer,
-	[NodeType.Emphasis]: EmphasisRenderer,
-	[NodeType.Underline]: UnderlineRenderer,
-	[NodeType.Strikethrough]: StrikethroughRenderer,
-	[NodeType.Spoiler]: SpoilerRenderer,
-	[NodeType.Timestamp]: TimestampRenderer,
-	[NodeType.Blockquote]: BlockquoteRenderer,
-	[NodeType.CodeBlock]: CodeBlockRenderer,
-	[NodeType.InlineCode]: InlineCodeRenderer,
-	[NodeType.Link]: LinkRenderer,
-	[NodeType.Mention]: MentionRenderer,
-	[NodeType.Emoji]: EmojiRenderer,
-	[NodeType.List]: ListRenderer,
-	[NodeType.Heading]: HeadingRenderer,
-	[NodeType.Subtext]: SubtextRenderer,
-	[NodeType.Table]: TableRenderer,
-	[NodeType.TableRow]: () => null,
-	[NodeType.TableCell]: () => null,
-	[NodeType.Alert]: AlertRenderer,
-	[NodeType.Rule]: RuleRenderer,
-	[NodeType.Highlight]: HighlightRenderer,
-	[NodeType.Superscript]: SuperscriptRenderer,
-	[NodeType.Subscript]: SubscriptRenderer,
-	[NodeType.Math]: MathRenderer,
-	[NodeType.Image]: ImageRenderer,
-	[NodeType.TaskMarker]: TaskMarkerRenderer,
-	[NodeType.FootnoteRef]: FootnoteRefRenderer,
-	[NodeType.FootnoteDefinition]: FootnoteDefinitionRenderer,
-	[NodeType.Footnotes]: FootnotesRenderer,
-}) as Record<NodeType, React.ComponentType<RendererProps>>;
+let renderers: RendererMap | null = null;
+
+function getRenderers(): RendererMap {
+	renderers ??= {
+		[NodeType.Sequence]: SequenceRenderer,
+		[NodeType.Text]: TextRenderer,
+		[NodeType.Strong]: StrongRenderer,
+		[NodeType.Emphasis]: EmphasisRenderer,
+		[NodeType.Underline]: UnderlineRenderer,
+		[NodeType.Strikethrough]: StrikethroughRenderer,
+		[NodeType.Spoiler]: SpoilerRenderer,
+		[NodeType.Timestamp]: TimestampRenderer,
+		[NodeType.Blockquote]: BlockquoteRenderer,
+		[NodeType.CodeBlock]: CodeBlockRenderer,
+		[NodeType.InlineCode]: InlineCodeRenderer,
+		[NodeType.Link]: LinkRenderer,
+		[NodeType.Mention]: MentionRenderer,
+		[NodeType.Emoji]: EmojiRenderer,
+		[NodeType.List]: ListRenderer,
+		[NodeType.Heading]: HeadingRenderer,
+		[NodeType.Subtext]: SubtextRenderer,
+		[NodeType.Table]: TableRenderer,
+		[NodeType.TableRow]: () => null,
+		[NodeType.TableCell]: () => null,
+		[NodeType.Alert]: AlertRenderer,
+		[NodeType.Rule]: RuleRenderer,
+		[NodeType.Highlight]: HighlightRenderer,
+		[NodeType.Superscript]: SuperscriptRenderer,
+		[NodeType.Subscript]: SubscriptRenderer,
+		[NodeType.Math]: MathRenderer,
+		[NodeType.Image]: ImageRenderer,
+		[NodeType.TaskMarker]: TaskMarkerRenderer,
+		[NodeType.FootnoteRef]: FootnoteRefRenderer,
+		[NodeType.FootnoteDefinition]: FootnoteDefinitionRenderer,
+		[NodeType.Footnotes]: FootnotesRenderer,
+	} as RendererMap;
+	return renderers;
+}
 
 function renderNode(node: Node, id: string, options: MarkdownRenderOptions): React.ReactNode {
 	const renderer = getRenderers()[node.type];

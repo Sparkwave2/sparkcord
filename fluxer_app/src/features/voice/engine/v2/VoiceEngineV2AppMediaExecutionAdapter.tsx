@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
+import i18n from '@app/app/I18n';
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import {LimitResolver} from '@app/features/app/utils/LimitResolverAdapter';
 import {isLimitToggleEnabled} from '@app/features/app/utils/LimitUtils';
@@ -15,10 +16,10 @@ import {ensureNativePermission} from '@app/features/permissions/system/utils/Nat
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {isInsecureBrowserContext} from '@app/features/platform/utils/SecureContext';
+import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {Store} from '@app/features/voice/engine/Store';
 import {
-	getLatchedLocalSelfMute,
 	getVoiceAudioControlsFromAppState,
 	isPushToMuteActiveFromAppState,
 	isPushToTalkActiveFromAppState,
@@ -37,6 +38,7 @@ import {
 } from '@app/features/voice/engine/VoiceLocalAudioReconcilePolicy';
 import {isLocalSpeakingSuppressed} from '@app/features/voice/engine/VoiceLocalSpeakingGate';
 import {
+	disableCameraFromMediaEngine,
 	getRoomFromMediaEngine,
 	getVoiceConnectionContextFromMediaEngine,
 	getVoiceEngineV2SnapshotFromMediaEngine,
@@ -65,6 +67,7 @@ import {
 	assertNullableObjectLike,
 	assertObjectLike,
 	assertOptionalNonEmptyString,
+	isMicrophoneMissingError,
 	isMutedOrDeafened,
 	isPermissionDeniedError,
 } from '@app/features/voice/engine/v2/VoiceEngineV2AppAdapterAssertions';
@@ -105,9 +108,9 @@ import {
 	type ResolvedVoiceProcessing,
 	resolveVoiceProcessingFromStateForDeviceLabel,
 } from '@app/features/voice/utils/VoiceProcessingProfile';
+import {NO_MICROPHONE_FOUND_DESCRIPTOR} from '@app/features/voice/utils/VoiceSharedMessageDescriptors';
 import {resolveVoiceChannelBitrate} from '@fluxer/constants/src/GuildConstants';
 import type {
-	VoiceEngineV2AudioControls,
 	VoiceEngineV2CameraEncodingOptions,
 	VoiceEngineV2MicrophoneOptions,
 } from '@fluxer/voice_engine_v2/src/protocol/types';
@@ -181,12 +184,8 @@ function isMicrophoneEnableFailureLatched(): boolean {
 	return isVoiceMicrophoneFailureLatchActive(microphoneFailureLatchSnapshot);
 }
 
-function getVoiceEngineV2AudioControlsFromAppState(): VoiceEngineV2AudioControls {
-	return getVoiceAudioControlsFromAppState(isMicrophoneEnableFailureLatched());
-}
-
 function getEffectiveSelfMuteForVoiceStatePayloadFromV2AudioControls(): boolean {
-	return selectVoiceEngineV2AppEffectiveSelfMuteFromAudioControls(getVoiceEngineV2AudioControlsFromAppState());
+	return selectVoiceEngineV2AppEffectiveSelfMuteFromAudioControls(getVoiceAudioControlsFromAppState());
 }
 
 class VoiceEngineV2AppMediaExecutionAdapter extends Store {
@@ -252,12 +251,27 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 		this.microphoneLifecycleBinding = null;
 	}
 
-	private bindCameraLifecycle(track: MediaStreamTrack | null | undefined): void {
+	private bindCameraLifecycle(track: LocalVideoTrack | null | undefined): void {
 		this.unbindCameraLifecycle();
 		if (!track) return;
-		const captureId = `voice-cam:${track.id}`;
-		const sourceId = `voice-cam:${track.id}`;
-		this.cameraLifecycleBinding = this.bindMediaTrackLifecycle(captureId, sourceId, track);
+		const mediaStreamTrack = track.mediaStreamTrack;
+		const captureId = `voice-cam:${mediaStreamTrack.id}`;
+		const sourceId = `voice-cam:${mediaStreamTrack.id}`;
+		const bridgeBinding = this.bindMediaTrackLifecycle(captureId, sourceId, mediaStreamTrack);
+		const onMuted = (): void => {
+			logger.warn('Camera was muted outside a camera transition, turning the camera off');
+			this.unbindCameraLifecycle();
+			disableCameraFromMediaEngine();
+		};
+		track.on(TrackEvent.Muted, onMuted);
+		this.cameraLifecycleBinding = {
+			captureId,
+			trackId: mediaStreamTrack.id,
+			cleanup: () => {
+				track.off(TrackEvent.Muted, onMuted);
+				bridgeBinding?.cleanup();
+			},
+		};
 	}
 
 	private unbindCameraLifecycle(): void {
@@ -265,10 +279,6 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 		if (!binding) return;
 		binding.cleanup();
 		this.cameraLifecycleBinding = null;
-	}
-
-	isMicrophoneFailureLatched(): boolean {
-		return isMicrophoneEnableFailureLatched();
 	}
 
 	resetMicrophoneFailureLatch(): void {
@@ -430,11 +440,8 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 			return;
 		}
 		if (denied) {
-			logger.debug('Microphone explicitly denied');
-			if (!LocalVoiceState.getSelfMute()) {
-				LocalVoiceState.updateSelfMute(true);
-			}
-			this.syncVoiceState({self_mute: true});
+			logger.debug('Microphone explicitly denied, keeping the mute intent without capture');
+			this.syncVoiceState({});
 			return;
 		}
 		if (!room.localParticipant) {
@@ -454,12 +461,8 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 			}
 			this.syncLocalSpeaking(room);
 		} catch (e: unknown) {
-			if (isPermissionDeniedError(e)) {
-				this.handleMicrophonePermissionDenied();
-				this.syncVoiceState({self_mute: true});
-			} else if (isMicrophoneEnableFailureLatched()) {
-				this.syncVoiceState({self_mute: true});
-			}
+			logger.warn('Microphone capture failed, keeping the mute intent without capture', {error: e});
+			this.syncVoiceState({});
 		}
 	}
 
@@ -485,7 +488,6 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 		const audioState = this.getEffectiveAudioState({
 			serverMute: params.serverMute || permissionMuted,
 			serverDeaf: params.serverDeaf,
-			selfMute: getLatchedLocalSelfMute(isMicrophoneEnableFailureLatched()),
 		});
 		logger.debug('Reconciling local media after voice state update', {
 			channelId: params.channelId,
@@ -515,6 +517,13 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 			return;
 		}
 		if (!this.hasLiveMicrophonePublication(room)) {
+			if (isMicrophoneEnableFailureLatched()) {
+				logger.debug('Microphone capture failed earlier, waiting for a device or an unmute before retrying', {
+					channelId: params.channelId,
+				});
+				this.syncLocalSpeaking(room);
+				return;
+			}
 			try {
 				await this.enableMicrophone(room, params.channelId);
 			} catch (error) {
@@ -523,10 +532,7 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 					channelId: params.channelId,
 					audioState,
 				});
-				if (!LocalVoiceState.getSelfMute()) {
-					LocalVoiceState.updateSelfMute(true);
-				}
-				this.syncVoiceState({self_mute: true});
+				this.syncLocalSpeaking(room);
 				return;
 			}
 		}
@@ -1007,6 +1013,9 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 			this.handleMicrophonePermissionDenied();
 			return;
 		}
+		if (isMicrophoneMissingError(error)) {
+			ToastCommands.createToast({type: 'info', children: i18n._(NO_MICROPHONE_FOUND_DESCRIPTOR)});
+		}
 		logger.error('Failed', error);
 		this.transitionMediaState({
 			type: 'microphone.enable.failure',
@@ -1058,9 +1067,6 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 	private handleMicrophonePermissionDenied(): void {
 		MediaPermission.markMicrophoneExplicitlyDenied();
 		handleMediaPermissionBlocked('microphone');
-		if (!LocalVoiceState.getSelfMute()) {
-			LocalVoiceState.updateSelfMute(true);
-		}
 	}
 
 	async updateCameraEncoding(options: VoiceEngineV2CameraEncodingOptions): Promise<void> {
@@ -1220,8 +1226,7 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 			const cameraPublication = Array.from(participant.videoTrackPublications.values()).find(
 				(pub) => pub.source === Track.Source.Camera,
 			);
-			const cameraTrack = cameraPublication?.track?.mediaStreamTrack;
-			this.bindCameraLifecycle(cameraTrack);
+			this.bindCameraLifecycle(cameraPublication?.videoTrack as LocalVideoTrack | undefined);
 		} else {
 			this.unbindCameraLifecycle();
 		}

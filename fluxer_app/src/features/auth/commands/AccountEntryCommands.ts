@@ -125,6 +125,7 @@ export async function verifyEmailCode({
 			...(profile === null ? {} : {global_name: profile.globalName, username: profile.username}),
 		},
 		headers: localeHeaders(),
+		suppressContentBlockedModal: true,
 	});
 	return toEntryResult(response.body, snapshot);
 }
@@ -157,6 +158,7 @@ export async function createInstantAccount({
 		},
 		// Sparkcord Slug Mode: the server ties the new account to this device (cookie).
 		headers: slug ? {...localeHeaders(), 'X-Sparkcord-Slug': '1'} : localeHeaders(),
+		suppressContentBlockedModal: true,
 	});
 	return toEntryResult(response.body, snapshot);
 }
@@ -187,6 +189,7 @@ export async function redeemAccountHandoff({
 			global_name: globalName,
 		},
 		headers: localeHeaders(),
+		suppressContentBlockedModal: true,
 		auth: 'none',
 	});
 	storeDeviceProof(snapshot, response.body.user_id, response.body.device_proof);

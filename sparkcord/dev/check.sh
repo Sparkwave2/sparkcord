@@ -16,7 +16,7 @@ REPO_DIR="$(cd "$DEV_DIR/../.." && pwd)"
 if command -v powershell >/dev/null 2>&1; then
 	powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { \$_.CommandLine -match 'rspack' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1
 fi
-rm -f "$DEV_DIR/stack/.watching"
+rm -f "$DEV_DIR/server/.watching"
 
 cd "$REPO_DIR/fluxer_app"
 status=0

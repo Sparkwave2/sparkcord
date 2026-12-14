@@ -19,9 +19,11 @@ import {
 } from '@app/api/auth/services/OidcClient';
 import {
 	isLinkedToSsoProvider,
+	SsoIdentityLinkService,
 	ssoIdentityTrait,
 	ssoIdentityTraits,
 	ssoProviderIdOf,
+	ssoProviderTrait,
 } from '@app/api/auth/services/SsoIdentityLinks';
 import {SsoIdentityRepository} from '@app/api/auth/services/SsoIdentityRepository';
 import {extractInviteCodeFromRedirect, sanitizeSsoRedirectTo} from '@app/api/auth/services/SsoUtils';
@@ -31,8 +33,8 @@ import {createRoleID, type UserID} from '@app/api/BrandedTypes';
 import {EMPTY_USER_ROW, type UserRow} from '@app/api/database/types/UserTypes';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
 import type {GuildMemberService} from '@app/api/guild/services/GuildMemberService';
-import {emitActivity} from '@app/api/infrastructure/activity/ActivityEvents';
 import type {DiscriminatorService} from '@app/api/infrastructure/DiscriminatorService';
+import {emitProductEvent} from '@app/api/infrastructure/events/ProductEvents';
 import type {KVActivityTracker} from '@app/api/infrastructure/KVActivityTracker';
 import {parseInviteCodeList} from '@app/api/instance/AutoJoinInviteCodes';
 import {instanceCollectsDateOfBirth} from '@app/api/instance/DateOfBirthCollectionCache';
@@ -57,7 +59,12 @@ import {
 	reserveUsername,
 	type UsernameReservation,
 } from '@app/api/user/UniqueUsernames';
-import {isEnforcementDeletion, isProfileSubstringExempt, isSignInRefused} from '@app/api/user/UserHelpers';
+import {
+	isEnforcementDeletion,
+	isProfileSubstringExempt,
+	isSignInRefused,
+	isSsoLinkedUser,
+} from '@app/api/user/UserHelpers';
 import {dispatchUserUpdate} from '@app/api/user/UserMappers';
 import {renameUser} from '@app/api/user/UserRename';
 import {USERNAME_MODE_DISCRIMINATOR} from '@app/api/user/UserTag';
@@ -104,13 +111,6 @@ interface PendingSsoLink {
 	claims: ResolvedSsoClaims;
 }
 
-interface LegacyPendingSsoLink {
-	userId: string;
-	providerId: string;
-	subject: string;
-	groups: Array<string> | null;
-}
-
 interface SsoSignIn {
 	token: string;
 	user_id: string;
@@ -126,6 +126,7 @@ interface PublicSsoStatus {
 	display_name: string | null;
 	button_label: string | null;
 	redirect_uri: string;
+	provider_trait: string;
 }
 
 interface ResolvedSsoConfig extends InstanceSsoConfig {
@@ -405,18 +406,6 @@ function rethrowAsSsoError(error: unknown): never {
 	}
 }
 
-function claimsFromLegacyPendingLink(pending: LegacyPendingSsoLink): ResolvedSsoClaims {
-	return {
-		email: null,
-		emailVerified: false,
-		preferredUsername: null,
-		name: null,
-		sub: pending.subject,
-		groups: pending.groups,
-		groupsOverage: false,
-	};
-}
-
 function warnAboutMissingIssuer(): void {
 	const now = Date.now();
 	if (now - missingIssuerWarnedAt < MISSING_ISSUER_WARNING_INTERVAL_MS) return;
@@ -451,6 +440,7 @@ export class SsoService {
 			display_name: config.displayName ?? null,
 			button_label: config.buttonLabel,
 			redirect_uri: config.redirectUri,
+			provider_trait: ssoProviderTrait(config.providerId),
 		};
 	}
 
@@ -607,7 +597,7 @@ export class SsoService {
 
 	async completePendingLink(user: User, ticket: string): Promise<{user: User; authMethod?: 'sso'}> {
 		const {cache} = this.apiContext.services;
-		const pending = await cache.getAndDelete<PendingSsoLink | LegacyPendingSsoLink>(pendingSsoLinkKey(ticket));
+		const pending = await cache.getAndDelete<PendingSsoLink>(pendingSsoLinkKey(ticket));
 		if (!pending) {
 			return {user};
 		}
@@ -616,10 +606,10 @@ export class SsoService {
 			if (pending.userId !== user.id.toString() || pending.providerId !== config.providerId) {
 				throw InputValidationError.fromCode('ticket', ValidationErrorCodes.SESSION_TIMEOUT);
 			}
-			const claims = 'claims' in pending ? pending.claims : claimsFromLegacyPendingLink(pending);
+			const {claims} = pending;
 			const linkedUser = await this.bindSsoIdentity(user, claims.sub, config);
 			await this.joinCommunityAndSyncRoles(linkedUser, claims, config, createRequestCache());
-			if ('claims' in pending && !isSignInRefused(linkedUser)) {
+			if (!isSignInRefused(linkedUser)) {
 				await this.syncFromProvider(linkedUser, claims, config);
 			}
 			return {user: linkedUser, authMethod: 'sso'};
@@ -650,6 +640,17 @@ export class SsoService {
 		const linkedUser = await this.bindSsoIdentity(user, claims.sub, config);
 		await dispatchUserUpdate(gateway, linkedUser);
 		getLogger().info({user_id: user.id.toString()}, 'Connected an SSO identity from account settings');
+	}
+
+	async unlinkSignedInUser(user: User): Promise<void> {
+		if (!isSsoLinkedUser(user)) {
+			return;
+		}
+		const {users, gateway} = this.apiContext.services;
+		const providerId = ssoProviderIdOf(await this.instanceConfigRepository.getSsoConfig());
+		await new SsoIdentityLinkService(users).unlink(user, providerId);
+		await dispatchUserUpdate(gateway, await users.findUniqueAssert(user.id));
+		getLogger().info({user_id: user.id.toString()}, 'Disconnected an SSO identity from account settings');
 	}
 
 	private async challengeSecondFactor(
@@ -926,16 +927,13 @@ export class SsoService {
 	}
 
 	private async bindSsoIdentity(user: User, sub: string, config: ResolvedSsoConfig): Promise<User> {
-		const identityTrait = ssoIdentityTrait(config.providerId, sub);
-		const traits = user.traits;
 		this.assertLinkable(user, sub, config);
 		await this.claimSsoIdentity(user.id, sub, config);
-		if (traits.has(identityTrait)) {
+		const missing = ssoIdentityTraits(config.providerId, sub).filter((trait) => !user.traits.has(trait));
+		if (missing.length === 0) {
 			return user;
 		}
-		for (const trait of ssoIdentityTraits(config.providerId, sub)) {
-			traits.add(trait);
-		}
+		const traits = new Set([...user.traits, ...missing]);
 		const {users} = this.apiContext.services;
 		return users.patchUpsert(user.id, {traits}, user.toRow());
 	}
@@ -1033,25 +1031,10 @@ export class SsoService {
 			void this.kvActivityTracker.updateActivity(user.id, now).catch((error: unknown) => {
 				getLogger().warn({error, userId: user.id}, 'Failed to update real-time user activity');
 			});
-			await emitActivity(
-				'registration',
-				user.id.toString(),
-				{
-					user_id: user.id.toString(),
-					method: 'oauth',
-					source: 'app',
-					email: user.email,
-					username: user.username,
-					username_user_chosen: false,
-					global_name: user.globalName,
-					locale: user.locale,
-					timezone: null,
-					invite_code: null,
-					flags: user.flags.toString(),
-					date_of_birth: user.dateOfBirth,
-				},
-				null,
-				user.id.toString(),
+			emitProductEvent(
+				'user.registered',
+				{user_id: user.id.toString(), method: 'oauth', invite_code: null, username_user_chosen: false},
+				{naturalId: user.id.toString()},
 			);
 			return user;
 		} catch (error) {

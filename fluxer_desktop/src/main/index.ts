@@ -59,10 +59,11 @@ import {
 	logDesktopDebugInfo,
 	shouldResetWindowStateOnLaunch,
 } from '@electron/main/DesktopDebugInfo';
+import {registerDesktopInstanceCertificateHandlers} from '@electron/main/DesktopInstanceCertificatesIpc';
 import {recordDesktopLastRoute} from '@electron/main/DesktopLastRoute';
 import {cleanupDesktopOutboundHTTP} from '@electron/main/DesktopOutboundHTTP';
 import {registerDesktopRuntimeConfigHandlers} from '@electron/main/DesktopRuntimeConfigIpc';
-import {installDesktopSystemTrustVerifier} from '@electron/main/DesktopSystemTrustVerifier';
+import {installDesktopCertificateVerifier} from '@electron/main/DesktopSystemTrustVerifier';
 import {destroyDesktopTray, hasActiveDesktopTray, initializeDesktopTray} from '@electron/main/DesktopTray';
 import {cleanupDesktopTrustedCertificates} from '@electron/main/DesktopTrustedCertificates';
 import {registerDisplayMediaHandlers} from '@electron/main/DisplayMedia';
@@ -83,6 +84,7 @@ import {cleanupLegacyHarvestHandlers, registerLegacyHarvestHandlers} from '@elec
 import {initializeLegacyOriginHarvest} from '@electron/main/LegacyOriginHarvest';
 import {cleanupVirtmic, registerVirtmicHandlers} from '@electron/main/LinuxAudioCapture';
 import {ensureLinuxDesktopEntry} from '@electron/main/LinuxDesktopEntry';
+import {startLinuxLauncherBadge} from '@electron/main/LinuxLauncherBadge';
 import {cleanupDesktopLocalAppProtocol} from '@electron/main/LocalAppProtocol';
 import {initializeMainI18n, t} from '@electron/main/MainI18n';
 import {createApplicationMenu} from '@electron/main/Menu';
@@ -375,6 +377,7 @@ const resolveDesktopCapabilityManifest = (): DesktopCapabilityManifest => {
 		desktopCapabilityManifest = {
 			appStore: loadAppStoreAddon(),
 			gatewaySocket: loadNativeAddon(GATEWAY_SOCKET_ADDON_PACKAGE, loadGatewaySocketBinding),
+			youtubeNoCookie: true,
 		};
 		log.info('[Capabilities] Desktop capability manifest', desktopCapabilityManifest);
 	}
@@ -439,12 +442,12 @@ export function initializeMainWindowStartup(): void {
 			.then(() => {
 				if (event.sender.isDestroyed()) return;
 				event.returnValue = hasQuitStarted()
-					? {appStore: false, gatewaySocket: false}
+					? {appStore: false, gatewaySocket: false, youtubeNoCookie: true}
 					: resolveDesktopCapabilityManifest();
 			})
 			.catch((error: unknown) => {
 				log.error('[Capabilities] Failed to resolve the desktop capability manifest:', error);
-				event.returnValue = {appStore: false, gatewaySocket: false};
+				event.returnValue = {appStore: false, gatewaySocket: false, youtubeNoCookie: true};
 			});
 	});
 	ipcMain.on(ACCOUNT_ENGINE_CHANNELS.isAvailable, (event) => {
@@ -687,7 +690,7 @@ export async function startMainApp(
 		log.error('[Init] Failed to configure the host resolver:', error);
 	}
 	try {
-		await runStartupPhaseAsync('system-trust', () => installDesktopSystemTrustVerifier(session.defaultSession));
+		await runStartupPhaseAsync('system-trust', () => installDesktopCertificateVerifier(session.defaultSession));
 	} catch (error) {
 		log.error('[Init] Failed to install the system trust verifier:', error);
 	}
@@ -789,6 +792,11 @@ export async function startMainApp(
 			log.error('[LocalApp] Failed to register runtime config IPC handlers:', error);
 		}
 		try {
+			runStartupPhase('instance-certificate-ipc', registerDesktopInstanceCertificateHandlers);
+		} catch (error: unknown) {
+			log.error('[LocalApp] Failed to register instance certificate IPC handlers:', error);
+		}
+		try {
 			runStartupPhase('account-engine', () => startAccountEngine(userDataConfig.base));
 		} catch (error) {
 			log.error('[AccountEngine] Failed to start the account engine:', error);
@@ -838,6 +846,11 @@ export async function finishMainAppStartup(): Promise<void> {
 		runStartupPhase('linux-desktop-entry', ensureLinuxDesktopEntry);
 	} catch (error) {
 		log.error('[Init] Failed to ensure the Linux desktop entry:', error);
+	}
+	try {
+		runStartupPhase('linux-launcher-badge', startLinuxLauncherBadge);
+	} catch (error) {
+		log.error('[Init] Failed to start the Linux launcher badge:', error);
 	}
 	try {
 		runStartupPhase('jump-list', initializeJumpList);

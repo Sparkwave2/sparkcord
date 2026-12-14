@@ -2,7 +2,11 @@
 
 import type {AuthLoginMethodAction} from '@app/features/auth/flow/auth_login_core/AuthLoginMethodPicker';
 import {Routes} from '@app/app/Routes';
-import {detectDomainMigrationInstallKind} from '@app/features/app/domain_migration/DomainMigrationBrowser';
+import {AppErrorBoundary} from '@app/features/app/components/AppErrorBoundary';
+import {
+	detectDomainMigrationInstallKind,
+	readDomainMigrationSide,
+} from '@app/features/app/domain_migration/DomainMigrationBrowser';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
 import RuntimeConfig, {describeAPIEndpoint, type InstanceSsoConfig} from '@app/features/app/state/RuntimeConfig';
 import {getAccountDisplayLabels} from '@app/features/auth/AccountDisplayUtils';
@@ -16,6 +20,7 @@ import {AgeBlockedRemovalGate} from '@app/features/auth/components/AgeBlockedRem
 import {SIGN_IN_AGAIN_AS_DESCRIPTOR} from '@app/features/auth/components/accounts/AccountList';
 import {AccountSelector} from '@app/features/auth/components/accounts/AccountSelector';
 import styles from '@app/features/auth/components/pages/LoginPage.module.css';
+import {AuthRouteLoadError} from '@app/features/auth/flow/AuthRouteLoadError';
 import {AuthRouterLink} from '@app/features/auth/flow/AuthRouterLink';
 import {
 	AuthSsoPanel,
@@ -122,7 +127,7 @@ const CHOOSE_INSTANCE_DESCRIPTOR = msg({
 const OLD_APP_SIGN_IN_HINT_DESCRIPTOR = msg({
 	message: 'Approve this app from the {productName} app you already use. No password needed.',
 	comment:
-		'Hint under the sign-in option on fluxer.com that pairs a newly installed app with the old installed app. productName is the app name.',
+		'Hint under the sign-in option on the new domain that pairs a newly installed app with the old installed app. productName is the app name.',
 });
 
 export interface AuthLoginLayoutProps {
@@ -510,6 +515,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 	const [instanceBackAction, setInstanceBackAction] = useState<(() => void) | null>(null);
 	const [browserBackAction, setBrowserBackAction] = useState<(() => void) | null>(null);
 	const [childStepTitle, setChildStepTitle] = useState<string | null>(null);
+	const [stepRenderAttempt, setStepRenderAttempt] = useState(0);
 	const ssoRedirectPath = resolveSsoRedirectPath({
 		explicitSsoRedirectPath,
 		desktopHandoff,
@@ -701,7 +707,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		() =>
 			!desktopHandoff &&
 			shouldOfferOldAppSignIn({
-				origin: window.location.origin,
+				side: readDomainMigrationSide(),
 				installKind: detectDomainMigrationInstallKind(),
 				hasStoredAccounts,
 			}),
@@ -1267,7 +1273,19 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 			ariaLabel={i18n._(SIGN_IN_FLOW_DESCRIPTOR)}
 			data-flx="auth.flow.auth-login-layout.carousel"
 		>
-			{renderAuthLoginStep()}
+			<AppErrorBoundary
+				key={stepRenderAttempt}
+				fallback={(error) => (
+					<AuthRouteLoadError
+						error={error}
+						retry={() => setStepRenderAttempt((attempt) => attempt + 1)}
+						data-flx="auth.flow.auth-login-layout.step-error"
+					/>
+				)}
+				data-flx="auth.flow.auth-login-layout.step-error-boundary"
+			>
+				{renderAuthLoginStep()}
+			</AppErrorBoundary>
 		</SteppedCarousel>
 	);
 });

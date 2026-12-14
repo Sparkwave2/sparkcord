@@ -298,6 +298,8 @@ const UserProfileMembershipDates: React.FC<{profile: Profile; user: User}> = obs
 						>
 							<div
 								className={styles.membershipIcon}
+								role="img"
+								aria-label={RuntimeConfig.productName}
 								data-flx="user.user-profile-shared.user-profile-membership-info.membership-icon"
 							>
 								<FluxerIcon
@@ -323,6 +325,8 @@ const UserProfileMembershipDates: React.FC<{profile: Profile; user: User}> = obs
 						>
 							<div
 								className={styles.membershipIcon}
+								role="img"
+								aria-label={profile.guild.name}
 								data-flx="user.user-profile-shared.user-profile-membership-info.membership-icon--2"
 							>
 								<GuildIcon

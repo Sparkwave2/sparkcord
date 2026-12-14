@@ -13,6 +13,7 @@ import {AdminMessageDeletionService} from '@app/api/admin/services/AdminMessageD
 import {AdminMessageService} from '@app/api/admin/services/AdminMessageService';
 import {AdminMessageShredService} from '@app/api/admin/services/AdminMessageShredService';
 import {AdminReportService} from '@app/api/admin/services/AdminReportService';
+import {AdminRestrictionService} from '@app/api/admin/services/AdminRestrictionService';
 import {AdminSearchService} from '@app/api/admin/services/AdminSearchService';
 import {AdminUserBanService} from '@app/api/admin/services/AdminUserBanService';
 import {AdminUserRelationshipService} from '@app/api/admin/services/AdminUserRelationshipService';
@@ -20,6 +21,7 @@ import {AdminUserService} from '@app/api/admin/services/AdminUserService';
 import {AdminVoiceService} from '@app/api/admin/services/AdminVoiceService';
 import {ReporterResolutionNotifier} from '@app/api/admin/services/ReporterResolutionNotifier';
 import type {UserID} from '@app/api/BrandedTypes';
+import {Config} from '@app/api/Config';
 import type {ChannelRepository} from '@app/api/channel/ChannelRepository';
 import type {ChannelService} from '@app/api/channel/services/ChannelService';
 import {EnforcementDecisionService} from '@app/api/enforcement/EnforcementDecisionService';
@@ -35,9 +37,12 @@ import type {UserCacheService} from '@app/api/infrastructure/UserCacheService';
 import type {InviteRepository} from '@app/api/invite/InviteRepository';
 import {JobAdminService} from '@app/api/jobs/JobAdminService';
 import type {JobLedgerRepository} from '@app/api/jobs/JobLedgerRepository';
+import {getKVClient} from '@app/api/middleware/ServiceRegistry';
 import {
+	getAdminArchiveService,
 	getCustomBadgeCatalog,
 	getEnforcementDecisionRepository,
+	getGuildAuditLogService,
 	getGuildDiscoveryRepository,
 	getInstanceConfigRepository,
 	getKVAccountDeletionQueue,
@@ -46,19 +51,18 @@ import {
 	getReportRepository,
 } from '@app/api/middleware/ServiceSingletons';
 import type {ApplicationRepository} from '@app/api/oauth/repositories/ApplicationRepository';
-import type {OperatorPassDisputeServices} from '@app/api/operator_pass/OperatorPassDisputeBar';
 import {
 	PaymentDisputeEnforcementService,
 	queuePaymentDisputeClosures,
 } from '@app/api/payment_disputes/PaymentDisputeEnforcement';
 import type {ReportService} from '@app/api/report/ReportService';
-import type {StoreEntitlementService} from '@app/api/store_billing/StoreEntitlementService';
 import {systemDmsHidden} from '@app/api/user/services/SystemDmMessage';
 import type {UserService} from '@app/api/user/services/UserService';
 import {VoiceJoinTokenRepository} from '@app/api/voice/VoiceJoinTokenRepository';
 import type {VoiceRepository} from '@app/api/voice/VoiceRepository';
 import {DirectMessagesDisabledError} from '@fluxer/errors/src/domains/channel/DirectMessagesDisabledError';
 import type {SendSystemDmResponse} from '@fluxer/schema/src/domains/admin/AdminSchemas';
+import {ms} from 'itty-time';
 import type Stripe from 'stripe';
 
 export class AdminService {
@@ -81,6 +85,7 @@ export class AdminService {
 	readonly jobAdminService: JobAdminService;
 	readonly relationshipService: AdminUserRelationshipService;
 	readonly paymentDisputeEnforcement: PaymentDisputeEnforcementService;
+	readonly restrictionService: AdminRestrictionService;
 
 	constructor(
 		private readonly apiContext: ApiContext,
@@ -102,8 +107,6 @@ export class AdminService {
 		private readonly applicationRepository: ApplicationRepository,
 		private readonly stripe: Stripe | null = null,
 		private readonly jobLedger: JobLedgerRepository,
-		private readonly storeEntitlementService: StoreEntitlementService,
-		private readonly operatorPassServices: OperatorPassDisputeServices | null = null,
 	) {
 		const {users, gateway, worker, snowflake} = this.apiContext.services;
 		this.auditService = new AdminAuditService(this.adminRepository, snowflake, {
@@ -182,6 +185,23 @@ export class AdminService {
 			discoveryRepository: getGuildDiscoveryRepository(),
 			enforcement: this.enforcementService,
 			customBadgeCatalog: getCustomBadgeCatalog(),
+			kvClient: getKVClient(),
+		});
+		this.restrictionService = new AdminRestrictionService({
+			apiContext: this.apiContext,
+			auditService: this.auditService,
+			userCacheService: this.userCacheService,
+			channelRepository: this.channelRepository,
+			archives: getAdminArchiveService(),
+			bulkMessageDeletionQueue: this.bulkMessageDeletionQueue,
+			messageDeletionDelayMs: Config.automatedMessageDeletionDelayDays * ms('1 day'),
+			guildInvites: {
+				guilds: this.guildRepository,
+				locks: this.apiContext.services.cache,
+				schedule: getKVClient(),
+				gateway,
+				auditLog: getGuildAuditLogService(),
+			},
 		});
 		this.messageShredService = new AdminMessageShredService({
 			apiContext: this.apiContext,
@@ -207,7 +227,6 @@ export class AdminService {
 			oauth2Tokens: getOAuth2TokenRepository(),
 			systemDm,
 			enforcement: this.enforcementService,
-			operatorPass: this.operatorPassServices,
 		});
 		this.userService = new AdminUserService({
 			apiContext: this.apiContext,
@@ -222,7 +241,6 @@ export class AdminService {
 			bulkMessageDeletionQueue: this.bulkMessageDeletionQueue,
 			stripe: this.stripe,
 			reportService: this.reportService,
-			storeEntitlementService: this.storeEntitlementService,
 			reporterResolutionNotifier,
 			enforcement: this.enforcementService,
 			delivery,

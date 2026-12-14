@@ -125,7 +125,7 @@ interface InlineLink {
 
 type InlinePart = string | InlineLink;
 
-const INLINE_PATTERN = /<(mail|settings|dsa|arn|labs)>([^<]*)<\/\1>|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+const INLINE_PATTERN = /<(mail|settings|dsa|arn|labs|cancel)>([^<]*)<\/\1>|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 const CITED_LINK_HOSTS = ['digital-strategy.ec.europa.eu', 'www.arn.se'];
 
 export function emailLinkHosts(baseUrls: ReadonlyArray<string>): ReadonlySet<string> {
@@ -292,8 +292,12 @@ function textInline(text: string, slots: Slots, links: EmailTextLinks): {line: s
 			if (typeof part === 'string') {
 				return part;
 			}
-			if (!part.url || part.url.startsWith('mailto:')) {
+			if (!part.url) {
 				return part.anchor;
+			}
+			if (part.url.startsWith('mailto:')) {
+				const address = part.url.slice('mailto:'.length);
+				return links === 'markdown' && EMAIL_PATTERN.test(address) ? `<${address}>` : part.anchor;
 			}
 			if (links === 'markdown') {
 				return `[${part.anchor}](${part.url})`;

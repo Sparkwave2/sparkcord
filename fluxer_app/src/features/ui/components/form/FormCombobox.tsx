@@ -6,6 +6,7 @@ import {Scroller} from '@app/features/ui/components/Scroller';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {usePortalHost} from '@app/features/ui/overlay/PortalHostContext';
 import LayerManager from '@app/features/ui/state/LayerManager';
+import {isInsideNonDismissingLayer} from '@app/lib/overlay/DismissGuard';
 import {Combobox as BaseCombobox} from '@base-ui/react/combobox';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -53,6 +54,7 @@ export interface ComboboxProps<V extends Primitive = string, O extends ComboboxO
 	id?: string;
 	className?: string;
 	isSearchable?: boolean;
+	onInputValueChange?: (inputValue: string) => void;
 	tabIndex?: number;
 	blurInputOnSelect?: boolean;
 	openMenuOnFocus?: boolean;
@@ -146,6 +148,7 @@ export const Combobox = observer(function Combobox<
 	placeholder,
 	className,
 	isSearchable = true,
+	onInputValueChange,
 	tabIndex,
 	blurInputOnSelect = true,
 	openMenuOnFocus = false,
@@ -261,10 +264,11 @@ export const Combobox = observer(function Combobox<
 		selectSelectedLabel();
 	}, [disabled, openMenuOnFocus, selectSelectedLabel]);
 	const handleInputValueChange = useCallback(
-		(_inputValue: string, eventDetails: BaseCombobox.Root.ChangeEventDetails) => {
+		(inputValue: string, eventDetails: BaseCombobox.Root.ChangeEventDetails) => {
 			if (eventDetails.reason === 'input-change') setIsTyping(true);
+			onInputValueChange?.(inputValue);
 		},
-		[],
+		[onInputValueChange],
 	);
 	const handleInputPointerDown = useCallback(
 		(event: React.PointerEvent<HTMLInputElement>) => {
@@ -278,6 +282,10 @@ export const Combobox = observer(function Combobox<
 	const handleOpenChange = useCallback(
 		(nextOpen: boolean, eventDetails: BaseCombobox.Root.ChangeEventDetails) => {
 			if (!nextOpen && !closeMenuOnSelect && eventDetails.reason === 'item-press') {
+				eventDetails.cancel();
+				return;
+			}
+			if (!nextOpen && isInsideNonDismissingLayer(eventDetails.event?.target ?? null)) {
 				eventDetails.cancel();
 				return;
 			}

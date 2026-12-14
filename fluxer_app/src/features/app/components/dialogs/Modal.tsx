@@ -17,6 +17,7 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import OverlayStack from '@app/features/ui/state/OverlayStack';
 import {ModalStackContext} from '@app/features/ui/utils/ModalStackContext';
 import {
+	getModalFocusInsideElements,
 	type HeaderProps,
 	type ModalContextValue,
 	type ModalProps,
@@ -69,7 +70,8 @@ const RootComponent = React.forwardRef<HTMLDivElement, ModalProps>(
 		});
 		const portalHost = usePortalHost();
 		const modalDocument = portalHost?.ownerDocument ?? document;
-		const {stackIndex, isVisible, needsBackdrop, isTopmost, restoreFocusOnClose} = useContext(ModalStackContext);
+		const {stackIndex, isVisible, needsBackdrop, isTopmost, restoreFocusOnClose, focusReturnHandledByStack} =
+			useContext(ModalStackContext);
 		// Sparkcord: marks the overlay while the modal plays its closing animation, so
 		// theme CSS can fade effects (e.g. the preset themes' background blur) out with it.
 		const isPresent = useIsPresent();
@@ -257,6 +259,9 @@ const RootComponent = React.forwardRef<HTMLDivElement, ModalProps>(
 							isCenteredOnMobile && styles.layerCentered,
 						)}
 						style={layerVisibilityStyle}
+						aria-labelledby={labelledBy}
+						aria-modal={true}
+						role="dialog"
 						data-flx="app.modal.layer"
 					>
 						<FloatingFocusManager
@@ -264,34 +269,15 @@ const RootComponent = React.forwardRef<HTMLDivElement, ModalProps>(
 							initialFocus={initialFocusRef}
 							disabled={!isInteractive}
 							outsideElementsInert={isInteractive}
-							returnFocus={restoreFocusOnClose}
+							returnFocus={restoreFocusOnClose && !focusReturnHandledByStack}
 							visuallyHiddenDismiss={isInteractive}
-							getInsideElements={() => {
-								if (!isInteractive) {
-									return [];
-								}
-								const inside: Array<Element> = [];
-								const popoutsRoot = modalDocument.querySelector('[data-popouts-root]');
-								if (popoutsRoot) inside.push(popoutsRoot);
-								const mediaViewerPortalRoot = modalDocument.querySelector('[data-media-viewer-portal-root]');
-								if (mediaViewerPortalRoot) inside.push(mediaViewerPortalRoot);
-								modalDocument.querySelectorAll('[data-floating-ui-portal]').forEach((el) => inside.push(el));
-								modalDocument
-									.querySelectorAll('[data-rsbs-root], [data-rsbs-backdrop], [data-rsbs-overlay]')
-									.forEach((el) => inside.push(el));
-								modalDocument.querySelectorAll('[data-quick-css-panel]').forEach((el) => inside.push(el));
-								const nativeTitlebar = modalDocument.querySelector('[data-native-titlebar]');
-								if (nativeTitlebar) inside.push(nativeTitlebar);
-								return inside;
-							}}
+							getInsideElements={() => (isInteractive ? getModalFocusInsideElements(modalDocument) : [])}
 							data-flx="app.modal.floating-focus-manager"
 						>
 							<div
 								ref={setFocusLockRef}
-								aria-labelledby={labelledBy}
-								aria-modal={true}
 								className={styles.focusLock}
-								role="dialog"
+								role="group"
 								tabIndex={-1}
 								data-flx="app.modal.focus-lock"
 							>

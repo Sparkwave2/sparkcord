@@ -2,8 +2,8 @@
 
 import type {Channel} from '@app/features/channel/models/Channel';
 import {clearAllAttachmentMocks, setAttachmentMock} from '@app/features/devtools/commands/DeveloperOptionsCommands';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
 import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
+import FavoritesRollout from '@app/features/favorites/state/FavoritesRollout';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {SubMenu as MenuItemSubmenu} from '@app/features/ui/action_menu/ContextMenu';
 import {
@@ -67,6 +67,7 @@ interface MediaContextMenuProps {
 	snapshotIndex?: number;
 	onClose: () => void;
 	onDelete: (bypassConfirm?: boolean) => void;
+	hideReply?: boolean;
 }
 
 const INLINE_MEDIA_ITEM_IDS = new Set<string>([
@@ -92,6 +93,7 @@ export const MediaContextMenu: React.FC<MediaContextMenuProps> = observer(
 		snapshotIndex,
 		onClose,
 		onDelete,
+		hideReply,
 	}) => {
 		const {i18n} = useLingui();
 		const mediaProps: MediaMenuDataProps = useMemo(
@@ -125,13 +127,16 @@ export const MediaContextMenu: React.FC<MediaContextMenuProps> = observer(
 			],
 		);
 		const {groups: mediaGroupsRaw, handlers, state: mediaState} = useMediaMenuData(mediaProps, {onClose});
-		const {submenuGroups, inlineCopyItem, inlineDownloadItem} = useMemo<{
+		const favoritesEnabled = FavoritesRollout.enabled;
+		const {submenuGroups, inlineCopyItem, inlineDownloadItem, inlineFavoriteItem} = useMemo<{
 			submenuGroups: Array<MenuGroupType>;
 			inlineCopyItem: MenuItemType | null;
 			inlineDownloadItem: MenuItemType | null;
+			inlineFavoriteItem: MenuItemType | null;
 		}>(() => {
 			let copy: MenuItemType | null = null;
 			let download: MenuItemType | null = null;
+			let favorite: MenuItemType | null = null;
 			const submenu: Array<MenuGroupType> = mediaGroupsRaw
 				.map((group) => ({
 					items: group.items.filter((item) => {
@@ -144,6 +149,10 @@ export const MediaContextMenu: React.FC<MediaContextMenuProps> = observer(
 							download = item as MenuItemType;
 							return false;
 						}
+						if (favoritesEnabled && id === mediaMenuItemIds.favorite) {
+							favorite = item as MenuItemType;
+							return false;
+						}
 						if (id && INLINE_MEDIA_ITEM_IDS.has(id)) {
 							return false;
 						}
@@ -151,9 +160,8 @@ export const MediaContextMenu: React.FC<MediaContextMenuProps> = observer(
 					}),
 				}))
 				.filter((group) => group.items.length > 0);
-			return {submenuGroups: submenu, inlineCopyItem: copy, inlineDownloadItem: download};
-		}, [mediaGroupsRaw]);
-		const isDev = DeveloperMode.isDeveloper;
+			return {submenuGroups: submenu, inlineCopyItem: copy, inlineDownloadItem: download, inlineFavoriteItem: favorite};
+		}, [mediaGroupsRaw, favoritesEnabled]);
 		const currentMock = attachmentId ? DeveloperOptions.mockAttachmentStates[attachmentId] : undefined;
 		const mockExpiresSoon = () =>
 			setAttachmentMock(attachmentId!, {
@@ -174,13 +182,27 @@ export const MediaContextMenu: React.FC<MediaContextMenuProps> = observer(
 		const supportsReverseImageSearch = type === 'image' || type === 'gif' || type === 'gifv';
 		const inlineMediaItems = (
 			<>
+				{inlineFavoriteItem && (
+					<MenuItem
+						icon={inlineFavoriteItem.icon}
+						onClick={inlineFavoriteItem.onClick}
+						data-flx="ui.action-menu.media-context-menu.menu-item.favorite"
+					>
+						{inlineFavoriteItem.label}
+					</MenuItem>
+				)}
 				{inlineCopyItem && (
-					<MenuItem onClick={inlineCopyItem.onClick} data-flx="ui.action-menu.media-context-menu.menu-item.click">
+					<MenuItem
+						icon={favoritesEnabled ? inlineCopyItem.icon : undefined}
+						onClick={inlineCopyItem.onClick}
+						data-flx="ui.action-menu.media-context-menu.menu-item.click"
+					>
 						{inlineCopyItem.label ?? mediaState.copyLabel}
 					</MenuItem>
 				)}
 				{inlineDownloadItem && (
 					<MenuItem
+						icon={favoritesEnabled ? inlineDownloadItem.icon : undefined}
 						onClick={inlineDownloadItem.onClick}
 						data-flx="ui.action-menu.media-context-menu.menu-item.click--2"
 					>
@@ -221,9 +243,10 @@ export const MediaContextMenu: React.FC<MediaContextMenuProps> = observer(
 					attachmentId={attachmentId}
 					attachmentExtraContent={attachmentExtraContent}
 					inlineMediaItems={inlineMediaItems}
+					hideReply={hideReply}
 					data-flx="ui.action-menu.media-context-menu.message-context-menu"
 				/>
-				{isDev && attachmentId && (
+				{import.meta.env.DEV && attachmentId && (
 					<MenuGroup data-flx="ui.action-menu.media-context-menu.menu-group">
 						<MenuItemSubmenu
 							label={i18n._(ATTACHMENT_MOCK_DESCRIPTOR)}

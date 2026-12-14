@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import * as PremiumModalCommands from '@app/features/premium/commands/PremiumModalCommands';
+import {openChatGift} from '@app/features/gift/commands/ChatGiftEntry';
+import {CREATE_POLL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {useCanSendGift} from '@app/features/premium/hooks/useCanSendGift';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {MenuBottomSheet, type MenuGroupType} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {GiftIcon, PaperclipIcon, ShareNetworkIcon, UploadSimpleIcon} from '@phosphor-icons/react';
+import {
+	ChartBarHorizontalIcon,
+	GiftIcon,
+	PaperclipIcon,
+	ShareNetworkIcon,
+	UploadSimpleIcon,
+} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import {useMemo} from 'react';
 
@@ -32,6 +39,7 @@ interface MobileTextareaPlusBottomSheetProps {
 	isOpen: boolean;
 	onClose: () => void;
 	onUploadFile: () => void;
+	onCreatePoll?: () => void;
 	textareaValue?: string;
 	onUploadAsFile?: () => void;
 	/** Sparkcord: share a file peer-to-peer (torrent) instead of uploading it. */
@@ -44,6 +52,7 @@ export const MobileTextareaPlusBottomSheet = observer(
 		isOpen,
 		onClose,
 		onUploadFile,
+		onCreatePoll,
 		textareaValue,
 		onUploadAsFile,
 		onShareP2P,
@@ -90,19 +99,31 @@ export const MobileTextareaPlusBottomSheet = observer(
 					},
 				});
 			}
+			if (onCreatePoll) {
+				items.push({
+					icon: (
+						<ChartBarHorizontalIcon
+							weight="fill"
+							data-flx="channel.textarea.mobile-textarea-plus-bottom-sheet.groups.chart-bar-horizontal-icon"
+						/>
+					),
+					label: i18n._(CREATE_POLL_DESCRIPTOR),
+					onClick: () => {
+						ModalCommands.runAfterBottomSheetClose(onClose, onCreatePoll);
+					},
+				});
+			}
 			if (canSendGift) {
 				items.push({
 					icon: <GiftIcon data-flx="channel.textarea.mobile-textarea-plus-bottom-sheet.groups.gift-icon" />,
 					label: i18n._(SEND_GIFT_DESCRIPTOR),
 					onClick: () => {
-						ModalCommands.runAfterBottomSheetClose(onClose, () =>
-							PremiumModalCommands.open({defaultGiftMode: true, giftChannelId}),
-						);
+						ModalCommands.runAfterBottomSheetClose(onClose, () => void openChatGift(giftChannelId));
 					},
 				});
 			}
 			return [{items}];
-		}, [canSendGift, onClose, onUploadFile, textareaValue, onUploadAsFile, onShareP2P, i18n.locale]);
+		}, [canSendGift, giftChannelId, onClose, onCreatePoll, onUploadFile, textareaValue, onUploadAsFile, onShareP2P, i18n.locale]);
 		return (
 			<MenuBottomSheet
 				isOpen={isOpen}

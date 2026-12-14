@@ -2,28 +2,13 @@
 
 import type {ValueOf} from '@fluxer/constants/src/ValueOf';
 
+import {ParserFlags as BaseParserFlags} from '@fluxer/markdown_parser/ts/ParserFlags';
+
 export {TimestampStyle} from '@fluxer/date_utils/src/DateTimestampStyle';
 
-export const ParserFlags = {
-	ALLOW_SPOILERS: 1 << 0,
-	ALLOW_HEADINGS: 1 << 1,
-	ALLOW_LISTS: 1 << 2,
-	ALLOW_CODE_BLOCKS: 1 << 3,
-	ALLOW_MASKED_LINKS: 1 << 4,
-	ALLOW_COMMAND_MENTIONS: 1 << 5,
-	ALLOW_GUILD_NAVIGATIONS: 1 << 6,
-	ALLOW_USER_MENTIONS: 1 << 7,
-	ALLOW_ROLE_MENTIONS: 1 << 8,
-	ALLOW_CHANNEL_MENTIONS: 1 << 9,
-	ALLOW_EVERYONE_MENTIONS: 1 << 10,
-	ALLOW_BLOCKQUOTES: 1 << 11,
-	ALLOW_MULTILINE_BLOCKQUOTES: 1 << 12,
-	ALLOW_SUBTEXT: 1 << 13,
-	ALLOW_TABLES: 1 << 14,
-	ALLOW_ALERTS: 1 << 15,
-	ALLOW_AUTOLINKS: 1 << 16,
-	ALLOW_EXTENDED: 1 << 17,
-} as const;
+// Sparkcord: ALLOW_EXTENDED (tables of contents, footnotes, maths...) is only understood by
+// this app's parser build, so it is added here and not in the shared flags the server uses.
+export const ParserFlags = {...BaseParserFlags, ALLOW_EXTENDED: 1 << 17} as const;
 
 export type ParserFlags = ValueOf<typeof ParserFlags>;
 
@@ -83,10 +68,7 @@ export const TableAlignment = {
 export type TableAlignment = ValueOf<typeof TableAlignment>;
 
 export const GuildNavKind = {
-	Customize: 'Customize',
-	Browse: 'Browse',
-	Guide: 'Guide',
-	LinkedRoles: 'LinkedRoles',
+	Roles: 'Roles',
 } as const;
 
 export type GuildNavKind = ValueOf<typeof GuildNavKind>;

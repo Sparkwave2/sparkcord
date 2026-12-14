@@ -2,6 +2,8 @@
 
 import {Routes} from '@app/app/Routes';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
+import {moveToAdjacentJumpSection} from '@app/features/accessibility/utils/JumpSections';
+import {openContextMenuForFocusedElement} from '@app/features/accessibility/utils/KeyboardContextMenu';
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import {registerAccountKeybindHandlers} from '@app/features/app/keybindings/keybind_manager/handlers/accountHandlers';
 import type {HandlerHost} from '@app/features/app/keybindings/keybind_manager/handlers/types';
@@ -32,6 +34,7 @@ import {focusChannelTextareaFromKeybind} from '@app/features/messaging/utils/Cha
 import {openExternalUrlWithWarning} from '@app/features/messaging/utils/ExternalLinkUtils';
 import {buildChannelLink} from '@app/features/messaging/utils/MessageLinkUtils';
 import {goToMessage} from '@app/features/messaging/utils/MessageNavigator';
+import {focusEnclosingMessage} from '@app/features/messaging/utils/MessageNodeSelectors';
 import Navigation from '@app/features/navigation/state/Navigation';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
@@ -42,6 +45,7 @@ import * as ReadStateCommands from '@app/features/read_state/commands/ReadStateC
 import ReadStates from '@app/features/read_state/state/ReadStates';
 import QuickSwitcher from '@app/features/search/state/QuickSwitcher';
 import * as ThemeSettingsCommands from '@app/features/theme_settings/commands/ThemeSettingsCommands';
+import ActiveComposer from '@app/features/threads/state/ActiveComposer';
 import {getUnreadThreadIds} from '@app/features/threads/utils/ThreadViewUtils';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
@@ -58,7 +62,7 @@ import {
 	VOICE_MUTED_BY_MODERATORS_DESCRIPTOR,
 	VOICE_UNDEAFEN_SELF_DESCRIPTOR,
 } from '@app/features/voice/utils/VoiceMessageDescriptors';
-import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {isGuildVoiceLikeChannelType, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {JumpTypes} from '@fluxer/constants/src/JumpConstants';
 import type {I18n} from '@lingui/core';
 import React from 'react';
@@ -136,6 +140,10 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 	host.register('misc_search', ({type}) => {
 		if (type !== 'press') return;
 		ComponentBus.dispatch('MESSAGE_SEARCH_OPEN');
+	});
+	host.register('system_toggle_downloads', ({type}) => {
+		if (type !== 'press') return;
+		ComponentBus.dispatch('DOWNLOADS_POPOUT_OPEN');
 	});
 	host.register('voice_toggle_mute', ({type}) => {
 		if (type !== 'press') return;
@@ -259,7 +267,7 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		if (!channelId) return;
 		const channel = Channels.getChannel(channelId);
 		if (!channel) return;
-		if (channel.type !== ChannelTypes.GUILD_VOICE) {
+		if (!isGuildVoiceLikeChannelType(channel.type)) {
 			return;
 		}
 		void VoiceRuntime.withEngine('join', (engine) =>
@@ -293,6 +301,7 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 	});
 	host.register('message_focus_textarea', ({type}) => {
 		if (type !== 'press') return;
+		if (focusEnclosingMessage()) return;
 		const channelId = host.currentChannelId;
 		if (!channelId) return;
 		ComponentBus.dispatch('FOCUS_TEXTAREA', {channelId});
@@ -423,6 +432,18 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		if (type !== 'press') return;
 		host.cycleChannelInCurrentContext(-1);
 	});
+	host.register('nav_section_next', ({type}) => {
+		if (type !== 'press') return;
+		moveToAdjacentJumpSection(1);
+	});
+	host.register('nav_section_prev', ({type}) => {
+		if (type !== 'press') return;
+		moveToAdjacentJumpSection(-1);
+	});
+	host.register('misc_open_context_menu', ({type}) => {
+		if (type !== 'press') return;
+		openContextMenuForFocusedElement();
+	});
 	host.register('nav_guild_next', ({type}) => {
 		if (type !== 'press') return;
 		host.cycleGuildLikeSlot(1);
@@ -459,11 +480,16 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 			openAccountGateFlow(i18n, callBlock.gate);
 			return;
 		}
-		void CallUtils.requestStartCall(i18n, channelId, CallUtils.getCallStartRequestOptions({shiftKey}, {kind: 'voice'}));
+		const silent = Boolean(shiftKey) && !Keybind.getByAction('voice_start_dm_call').combo.shift;
+		void CallUtils.requestStartCall(
+			i18n,
+			channelId,
+			CallUtils.getCallStartRequestOptions({shiftKey: silent}, {kind: 'voice'}),
+		);
 	});
 	host.register('chat_toggle_pins', ({type}) => {
 		if (type !== 'press') return;
-		ComponentBus.dispatch('CHANNEL_PINS_OPEN');
+		ComponentBus.dispatch('CHANNEL_PINS_OPEN', {channelId: host.currentChannelId});
 	});
 	host.register('chat_toggle_inbox', ({type}) => {
 		if (type !== 'press') return;
@@ -474,9 +500,8 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		ComponentBus.dispatch('CHANNEL_MEMBER_LIST_TOGGLE');
 	});
 	host.register('chat_toggle_emoji', ({type}) => {
-		if (type !== 'press') return;
-		const channelId = host.currentChannelId;
-		if (!channelId) return;
+		if (type !== 'press' || !host.currentChannelId) return;
+		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		const editingMessageId = MessageEdit.getEditingMessageId(channelId);
 		if (editingMessageId) {
 			ComponentBus.dispatch('EDITING_EXPRESSION_PICKER_TAB_TOGGLE', {
@@ -489,21 +514,18 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'emojis'});
 	});
 	host.register('chat_toggle_gif', ({type}) => {
-		if (type !== 'press') return;
-		const channelId = host.currentChannelId;
-		if (!channelId) return;
+		if (type !== 'press' || !host.currentChannelId) return;
+		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'gifs'});
 	});
 	host.register('chat_toggle_sticker', ({type}) => {
-		if (type !== 'press') return;
-		const channelId = host.currentChannelId;
-		if (!channelId) return;
+		if (type !== 'press' || !host.currentChannelId) return;
+		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'stickers'});
 	});
 	host.register('chat_toggle_saved_media', ({type}) => {
-		if (type !== 'press') return;
-		const channelId = host.currentChannelId;
-		if (!channelId) return;
+		if (type !== 'press' || !host.currentChannelId) return;
+		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'memes'});
 	});
 	host.register('chat_send_voice_message', ({type}) => {

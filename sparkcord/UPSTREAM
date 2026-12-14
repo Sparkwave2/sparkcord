@@ -1,0 +1,4 @@
+# The Fluxer release Sparkcord is based on. The server image is built on top of this
+# release's published image, so change this only when merging a newer release.
+release=2026.1213.174433
+commit=e49c7a77163bbadc8bbbaa0165a4bff257eecc7c

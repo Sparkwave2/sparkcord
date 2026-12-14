@@ -443,6 +443,11 @@ export class ChannelMessages {
 		return this.messageList[this.messageList.length - 1];
 	}
 
+	newest(): Message | undefined {
+		if (!this.hasMoreAfter) return this.last();
+		return this.afterBuffer.isBoundary ? this.afterBuffer.messages.at(-1) : undefined;
+	}
+
 	get(id: string, checkBuffers = false): Message | undefined {
 		const local = Object.hasOwn(this.messageIndex, id) ? this.messageIndex[id] : undefined;
 		if (local || !checkBuffers) return local;
@@ -557,36 +562,6 @@ export class ChannelMessages {
 	merge(records: Array<Message>, prepend = false, clearBuffer = false, ordered = false): ChannelMessages {
 		return this.cloneAnd((draft) => {
 			draft.mergeInto(records, prepend, clearBuffer, ordered);
-		}, true);
-	}
-
-	patchMatching(predicate: (m: Message) => boolean, updater: (m: Message) => Message): ChannelMessages | null {
-		let firstChangedIndex = -1;
-		let updates: Array<{
-			index: number;
-			previousId: string;
-			record: Message;
-		}> | null = null;
-		for (let i = 0; i < this.messageList.length; i++) {
-			const current = this.messageList[i];
-			if (!predicate(current)) continue;
-			const next = updater(current);
-			if (next === current) continue;
-			if (updates === null) {
-				updates = [];
-				firstChangedIndex = i;
-			}
-			updates.push({index: i, previousId: current.id, record: next});
-		}
-		if (updates === null || firstChangedIndex < 0) return null;
-		return this.cloneAnd((draft) => {
-			for (const {index, previousId, record} of updates!) {
-				draft.messageList[index] = record;
-				if (record.id !== previousId) {
-					delete draft.messageIndex[previousId];
-				}
-				draft.messageIndex[record.id] = record;
-			}
 		}, true);
 	}
 

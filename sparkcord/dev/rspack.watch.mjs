@@ -9,6 +9,8 @@ import base from '../../fluxer_app/rspack.config.mjs';
 
 export default async (env, argv) => {
 	const config = typeof base === 'function' ? await base(env, argv) : base;
+	// dev.sh puts the release's pictures in dist too; don't delete them with the old build.
+	config.output = {...config.output, clean: {keep: /^(emoji|avatars|badges|web)([\\/]|$)/}};
 	config.watchOptions = {
 		...config.watchOptions,
 		aggregateTimeout: 300,

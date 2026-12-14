@@ -21,7 +21,10 @@ import {ChannelIndexPage} from '@app/features/channel/components/ChannelIndexPag
 import {ChannelLayout} from '@app/features/channel/components/ChannelLayout';
 import {DMLayout} from '@app/features/channel/components/direct_message/DirectMessageLayout';
 import Channels from '@app/features/channel/state/Channels';
+import FavoritesRollout from '@app/features/favorites/state/FavoritesRollout';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
+import * as InboxCommands from '@app/features/inbox/commands/InboxCommands';
+import type {InboxTab} from '@app/features/inbox/state/Inbox';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import {navigateToLinkedUserProfile} from '@app/features/navigation/utils/DeepLinkUtils';
 import {getDefaultLandingPath} from '@app/features/navigation/utils/DefaultLandingUtils';
@@ -89,6 +92,12 @@ const GuildMembersPage = createNamedLoadableComponent<AppRouteComponentProps>({
 	displayName: 'GuildMembersPage',
 	load: async () => (await import('@app/features/channel/components/GuildMembersPage')).GuildMembersPage,
 });
+const SelfAssignableRolesPage = createNamedLoadableComponent<AppRouteComponentProps>({
+	displayName: 'SelfAssignableRolesPage',
+	load: async () =>
+		(await import('@app/features/guild/components/self_assignable_roles/SelfAssignableRolesPage'))
+			.SelfAssignableRolesPage,
+});
 const BookmarksBottomSheet = createNamedLoadableComponent<AppRouteComponentProps>({
 	displayName: 'BookmarksBottomSheet',
 	load: async () => (await import('@app/features/channel/components/modals/BookmarksBottomSheet')).BookmarksBottomSheet,
@@ -112,6 +121,30 @@ const StatusChangeBottomSheet = createNamedLoadableComponent<AppRouteComponentPr
 	load: async () =>
 		(await import('@app/features/user/components/modals/StatusChangeBottomSheet')).StatusChangeBottomSheet,
 });
+
+function useMobileLayoutOnlyRoute(desktopInboxTab?: InboxTab): boolean {
+	const isMobileLayout = MobileLayout.enabled;
+	useEffect(() => {
+		if (isMobileLayout) return;
+		RouterUtils.replaceWith(Routes.ME);
+		if (desktopInboxTab) {
+			InboxCommands.openInboxTab(desktopInboxTab);
+		}
+	}, [isMobileLayout, desktopInboxTab]);
+	return isMobileLayout;
+}
+
+const FavoritesInboxTabRoute = observer(({tab}: {tab: InboxTab}) =>
+	useMobileLayoutOnlyRoute(tab) ? <DMLayout data-flx="app.router.app-routes.inbox-tab-route.dm-layout" /> : null,
+);
+
+const InboxTabRoute = observer(({tab}: {tab: InboxTab}) =>
+	FavoritesRollout.enabled ? (
+		<FavoritesInboxTabRoute tab={tab} data-flx="app.router.app-routes.inbox-tab-route.favorites" />
+	) : (
+		<DMLayout data-flx="app.router.app-routes.dm-layout" />
+	),
+);
 
 const ProtectedAppLayout = observer(({children}: {children: ReactNode}) => {
 	if (readAuthenticatedRuntimeContext() === null && !SessionManager.isSwitching) {
@@ -143,9 +176,13 @@ const notificationsRoute = createRoute({
 	id: 'notifications',
 	path: Routes.NOTIFICATIONS,
 	preload: NotificationsPage.preload,
-	component: () => {
+	component: observer(() => {
 		const [bookmarksSheetOpen, setBookmarksSheetOpen] = useState(false);
 		const [bookmarksSheetLoaded, setBookmarksSheetLoaded] = useState(false);
+		const isMobileLayout = useMobileLayoutOnlyRoute();
+		if (!isMobileLayout) {
+			return null;
+		}
 		return (
 			<>
 				<NotificationsPage
@@ -164,16 +201,20 @@ const notificationsRoute = createRoute({
 				)}
 			</>
 		);
-	},
+	}),
 });
 const youRoute = createRoute({
 	getParentRoute: () => appLayoutRoute,
 	id: 'you',
 	path: Routes.YOU,
 	preload: YouPage.preload,
-	component: () => {
+	component: observer(() => {
 		const [statusSheetOpen, setStatusSheetOpen] = useState(false);
 		const [statusSheetLoaded, setStatusSheetLoaded] = useState(false);
+		const isMobileLayout = useMobileLayoutOnlyRoute();
+		if (!isMobileLayout) {
+			return null;
+		}
 		return (
 			<>
 				<YouPage
@@ -192,19 +233,19 @@ const youRoute = createRoute({
 				)}
 			</>
 		);
-	},
+	}),
 });
 const bookmarksRoute = createRoute({
 	getParentRoute: () => guildsLayoutRoute,
 	id: 'bookmarks',
 	path: Routes.BOOKMARKS,
-	component: () => <DMLayout data-flx="app.router.app-routes.dm-layout" />,
+	component: () => <InboxTabRoute tab="bookmarks" data-flx="app.router.app-routes.bookmarks.inbox-tab-route" />,
 });
 const mentionsRoute = createRoute({
 	getParentRoute: () => guildsLayoutRoute,
 	id: 'mentions',
 	path: Routes.MENTIONS,
-	component: () => <DMLayout data-flx="app.router.app-routes.dm-layout--2" />,
+	component: () => <InboxTabRoute tab="mentions" data-flx="app.router.app-routes.mentions.inbox-tab-route" />,
 });
 const meRoute = createRoute({
 	getParentRoute: () => guildsLayoutRoute,
@@ -351,6 +392,16 @@ const membersRoute = createRoute({
 		return <GuildMembersPage guildId={guildId} data-flx="app.router.app-routes.guild-members-page" />;
 	},
 });
+const rolesRoute = createRoute({
+	getParentRoute: () => channelsRoute,
+	id: 'guildRoles',
+	path: '/channels/:guildId/roles',
+	preload: SelfAssignableRolesPage.preload,
+	component: () => {
+		const {guildId} = useParams() as {guildId: string};
+		return <SelfAssignableRolesPage guildId={guildId} data-flx="app.router.app-routes.self-assignable-roles-page" />;
+	},
+});
 const channelRoute = createRoute({
 	getParentRoute: () => channelsRoute,
 	id: 'channel',
@@ -436,6 +487,6 @@ export const appRouteTree = appLayoutRoute.addChildren([
 		legacyPlutoniumRoute,
 		operatorPassRoute,
 		favoritesRoute.addChildren([favoritesChannelRoute]),
-		channelsRoute.addChildren([membersRoute, channelRoute.addChildren([messageRoute, threadPanelRoute])]),
+		channelsRoute.addChildren([membersRoute, rolesRoute, channelRoute.addChildren([messageRoute, threadPanelRoute])]),
 	]),
 ]);

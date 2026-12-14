@@ -3,6 +3,7 @@
 import type {GatewayErrorData} from '@app/features/gateway/transport/GatewaySocket';
 import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
 import type {VoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
+import Keybind from '@app/features/input/state/InputKeybind';
 import {setSoundOutputDeviceIdResolver} from '@app/features/notification/utils/SoundUtils';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {loadLazyModule} from '@app/features/platform/utils/LazyModuleLoader';
@@ -21,7 +22,10 @@ import {
 import voiceStates from '@app/features/voice/engine/v2/VoiceEngineV2AppVoiceStateAdapter';
 import VoiceSessionRestore from '@app/features/voice/state/VoiceSessionRestore';
 import VoiceSettings from '@app/features/voice/state/VoiceSettings';
-import {isVoicePermissionMuteActive} from '@app/features/voice/utils/VoicePermissionUtils';
+import {
+	isVoiceActivityPermissionDenied,
+	isVoicePermissionMuteActive,
+} from '@app/features/voice/utils/VoicePermissionUtils';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import type {VoiceEngineV2Model} from '@fluxer/voice_engine_v2/src/protocol/types';
 import type {Room} from 'livekit-client';
@@ -33,9 +37,9 @@ const IDLE_LOAD_TIMEOUT_MS = 10_000;
 const CHANNEL_RENDER_WAIT_MS = 15_000;
 
 type LoadedVoiceRuntime = typeof VoiceRuntimeModule;
-export type MediaEngine = LoadedVoiceRuntime['MediaEngine'];
+type MediaEngine = LoadedVoiceRuntime['MediaEngine'];
 
-export type VoiceRuntimeLoadReason =
+type VoiceRuntimeLoadReason =
 	| 'current-user-voice-state'
 	| 'call-ring'
 	| 'join'
@@ -44,7 +48,7 @@ export type VoiceRuntimeLoadReason =
 	| 'idle'
 	| 'engine-created';
 
-export interface VoiceRuntimeConnection {
+interface VoiceRuntimeConnection {
 	readonly guildId: string | null;
 	readonly channelId: string | null;
 	readonly connectionId: string | null;
@@ -91,6 +95,7 @@ class VoiceRuntime extends Store {
 		makeObservable<this, 'loaded' | 'registeredEngine'>(this, {loaded: observableRef, registeredEngine: observableRef});
 		Sound.setSelfDeafenedResolver(() => getEffectiveAudioState().effectiveDeaf);
 		setSoundOutputDeviceIdResolver(() => VoiceSettings.getOutputDeviceId());
+		Keybind.setVoiceActivityDeniedResolver(() => isVoiceActivityPermissionDenied(this.guildId, this.channelId));
 	}
 
 	get module(): LoadedVoiceRuntime | null {
@@ -141,15 +146,11 @@ class VoiceRuntime extends Store {
 		return this.connection.reconnecting;
 	}
 
-	isMicrophoneFailureLatched(): boolean {
-		return this.engine?.isMicrophoneFailureLatched() === true;
-	}
-
 	getMuteReason(voiceState: VoiceState | null): VoiceEngineV2AppVoiceMuteReason {
 		return selectVoiceEngineV2AppMuteReason({
 			voiceState,
 			permissionMuted: isVoicePermissionMuteActive(voiceState, this.guildId, this.channelId),
-			audio: getVoiceAudioControlsFromAppState(this.isMicrophoneFailureLatched()),
+			audio: getVoiceAudioControlsFromAppState(),
 		});
 	}
 
@@ -357,6 +358,23 @@ class VoiceRuntime extends Store {
 			const current = known[voiceState.connection_id];
 			if (current && (voiceState.version ?? 0) <= (current.version ?? 0)) continue;
 			this.handleGatewayVoiceStateUpdate(null, voiceState);
+		}
+	}
+
+	handleStageVoiceStatesSync(guildId: string, channelId: string, syncedStates: ReadonlyArray<VoiceState>): void {
+		const currentUserId = Users.getCurrentUser()?.id;
+		const known = voiceStates.getAllVoiceStatesInChannel(guildId, channelId);
+		const listed = new Set(syncedStates.map((voiceState) => voiceState.connection_id));
+		for (const [connectionId, voiceState] of Object.entries(known)) {
+			if (voiceState.user_id === currentUserId || listed.has(connectionId)) continue;
+			this.handleGatewayVoiceStateUpdate(guildId, {...voiceState, channel_id: null});
+		}
+		for (const voiceState of syncedStates) {
+			if (!voiceState.connection_id || voiceState.user_id === currentUserId) continue;
+			if (voiceState.channel_id !== channelId) continue;
+			const current = known[voiceState.connection_id];
+			if (current && (voiceState.version ?? 0) < (current.version ?? 0)) continue;
+			this.handleGatewayVoiceStateUpdate(guildId, {...voiceState, guild_id: voiceState.guild_id ?? guildId});
 		}
 	}
 

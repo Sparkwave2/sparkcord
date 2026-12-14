@@ -14,6 +14,13 @@ import type {EmailTemplateVariables} from '@pkgs/email/src/email_i18n/EmailI18nT
 import type {EmailSendParams} from '@pkgs/email/src/IEmailService';
 import {describe, expect, it} from 'vitest';
 
+const EXAMPLE_SELLER = {
+	line: {'*': 'Example Ltd, 12345678'},
+	address: {'*': '1 Example Street, 12345 Example City'},
+	details: {},
+	email: 'billing@example.com',
+};
+
 const HTML_BUDGET_BYTES = 60_000;
 const STYLE_BUDGET_BYTES = 16_000;
 const LOCALES = ['en-US', ...Object.keys(EMAIL_I18N_LOCALE_MESSAGES)];
@@ -32,8 +39,7 @@ const CONFIG: EmailConfig = {
 	productName: 'Fluxer',
 	marketingBaseUrl: 'https://example.com',
 	staticCdnBaseUrl: 'https://static.example.com/',
-	legalAddress:
-		'Fluxer Platform AB (org. no. 559537-3993, registered office Haninge, Sweden), c/o Embassy House, Östgötagatan 12, 116 25 Stockholm, Sweden',
+	legalAddress: 'Example Hosting Ltd, 1 Example Street, London, United Kingdom',
 	brandLogo: true,
 };
 
@@ -42,10 +48,10 @@ const CODE = 'K7QD-M2XP';
 const DATE = new Date('2026-11-01T12:00:00Z');
 const USER = 'user@example.com';
 const DOWNLOAD_URL = 'https://exports.example.com/harvest.zip?signature=a&expires=b';
-const MANAGE_URL = 'https://example.com/donate/manage#token=abc';
 const REPORT_ID = '1290874512349872128';
 const REPORT_REFERENCE = {
 	target: 'user',
+	concern: 'other',
 	reportedAt: new Date('2026-10-24T18:12:00Z'),
 	username: 'example',
 	communityName: '',
@@ -84,7 +90,7 @@ type Send = (service: EmailService, locale: string) => Promise<boolean>;
 const EMAILS: Array<[string, string | null, Send]> = [
 	[
 		'password_reset',
-		`https://web.example.com/reset#token=${TOKEN}`,
+		`https://web.example.com/reset/#token=${TOKEN}`,
 		(service, locale) => service.send('password_reset', USER, {resetToken: TOKEN}, locale),
 	],
 	[
@@ -158,11 +164,6 @@ const EMAILS: Array<[string, string | null, Send]> = [
 		(service, locale) => service.send('dsa_report_verification', USER, {code: CODE, expiresAt: DATE}, locale),
 	],
 	[
-		'donation_magic_link',
-		MANAGE_URL,
-		(service, locale) => service.send('donation_magic_link', USER, {manageUrl: MANAGE_URL, expiresAt: DATE}, locale),
-	],
-	[
 		'registration_approved',
 		'https://web.example.com/login',
 		(service, locale) => service.send('registration_approved', USER, {}, locale),
@@ -183,17 +184,6 @@ const EMAILS: Array<[string, string | null, Send]> = [
 		null,
 		(service, locale) =>
 			service.send('bulk_message_deletion_completed', USER, {message_count: 1240, channel_count: 18}, locale),
-	],
-	[
-		'donation_confirmation',
-		MANAGE_URL,
-		(service, locale) =>
-			service.send(
-				'donation_confirmation',
-				USER,
-				{amountCents: 1000, currency: 'eur', interval: 'month', manageUrl: MANAGE_URL},
-				locale,
-			),
 	],
 	[
 		'harvest_completed',
@@ -300,7 +290,8 @@ const EMAILS: Array<[string, string | null, Send]> = [
 				'payment_dispute_warning',
 				USER,
 				{
-					product: 'plutonium',
+					premiumName: 'Plutonium',
+					termsUrl: 'https://example.com/terms',
 					invoiceNumber: 'A1B2C3D4-0007',
 					orderDate: DATE,
 					amountMinor: 9900,
@@ -337,7 +328,8 @@ const EMAILS: Array<[string, string | null, Send]> = [
 						withdrawalEndsOn: '2026-10-23',
 						withdrawalRule: 'eu',
 						withdrawalProRata: true,
-						seller: true,
+						withdrawalTerms: true,
+						seller: EXAMPLE_SELLER,
 					},
 				},
 				locale,
@@ -387,88 +379,6 @@ const EMAILS: Array<[string, string | null, Send]> = [
 			),
 	],
 	[
-		'donation_receipt',
-		null,
-		(service, locale) =>
-			service.send(
-				'donation_receipt',
-				USER,
-				{
-					interval: 'year',
-					paidAt: DATE,
-					period: {start: DATE, end: DATE},
-					totals: {...PAID_TOTALS, paidMinor: 999, tax: null},
-					document: {
-						number: 'DN-000011',
-						issuedAt: DATE,
-						pdf: {filename: 'Fluxer-DN-000011.pdf', content: new Uint8Array([1]), contentType: 'application/pdf'},
-					},
-					manageUrl: MANAGE_URL,
-				},
-				locale,
-			),
-	],
-	[
-		'donation_refund_receipt',
-		null,
-		(service, locale) =>
-			service.send(
-				'donation_refund_receipt',
-				USER,
-				{
-					reference: 'DN-000011',
-					refundedAt: DATE,
-					amountMinor: 1000,
-					currency: 'eur',
-					creditNote: {
-						number: 'KG-000001',
-						issuedAt: DATE,
-						pdf: {filename: 'Fluxer-KG-000001.pdf', content: new Uint8Array([1]), contentType: 'application/pdf'},
-					},
-				},
-				locale,
-			),
-	],
-	[
-		'donation_payment_failed',
-		null,
-		(service, locale) =>
-			service.send(
-				'donation_payment_failed',
-				USER,
-				{
-					reason: 'declined',
-					attemptedAt: DATE,
-					amountMinor: 1000,
-					currency: 'eur',
-					manageUrl: MANAGE_URL,
-				},
-				locale,
-			),
-	],
-	[
-		'operator_pass_refund_receipt',
-		null,
-		(service, locale) =>
-			service.send(
-				'operator_pass_refund_receipt',
-				USER,
-				{
-					invoiceNumber: 'A1B2C3D4-0014',
-					orderDate: DATE,
-					refundedAt: DATE,
-					amountMinor: 19900,
-					currency: 'usd',
-					delivered: true,
-					passCount: 1,
-					lastPass: false,
-					visionary: false,
-					creditNote: null,
-				},
-				locale,
-			),
-	],
-	[
 		'plutonium_renewal_notice',
 		PREMIUM_URL,
 		(service, locale) =>
@@ -486,27 +396,8 @@ const EMAILS: Array<[string, string | null, Send]> = [
 					regular: YEARLY_TOTALS,
 					taxIncluded: true,
 					paymentMethod: CARD,
-					seller: true,
+					seller: EXAMPLE_SELLER,
 					timeZone: 'Europe/Stockholm',
-				},
-				locale,
-			),
-	],
-	[
-		'donation_renewal_notice',
-		MANAGE_URL,
-		(service, locale) =>
-			service.send(
-				'donation_renewal_notice',
-				USER,
-				{
-					chargeAt: DATE,
-					next: null,
-					regular: YEARLY_TOTALS,
-					taxIncluded: false,
-					paymentMethod: {kind: 'named', name: 'SEPA Direct Debit'},
-					seller: true,
-					manageUrl: MANAGE_URL,
 				},
 				locale,
 			),
@@ -527,28 +418,7 @@ const EMAILS: Array<[string, string | null, Send]> = [
 					chargeAt: DATE,
 					amount: YEARLY_TOTALS,
 					taxIncluded: true,
-					seller: true,
-				},
-				locale,
-			),
-	],
-	[
-		'donation_card_expiring',
-		MANAGE_URL,
-		(service, locale) =>
-			service.send(
-				'donation_card_expiring',
-				USER,
-				{
-					brand: 'visa',
-					last4: '4242',
-					expMonth: 11,
-					expYear: 2026,
-					chargeAt: DATE,
-					amount: YEARLY_TOTALS,
-					taxIncluded: false,
-					seller: false,
-					manageUrl: MANAGE_URL,
+					seller: EXAMPLE_SELLER,
 				},
 				locale,
 			),
@@ -567,25 +437,8 @@ const EMAILS: Array<[string, string | null, Send]> = [
 					endsAt: DATE,
 					reference: 'sub_1Example',
 					unpaid: YEARLY_TOTALS,
-					seller: true,
+					seller: EXAMPLE_SELLER,
 					timeZone: 'America/New_York',
-				},
-				locale,
-			),
-	],
-	[
-		'donation_cancellation_confirmation',
-		MANAGE_URL,
-		(service, locale) =>
-			service.send(
-				'donation_cancellation_confirmation',
-				USER,
-				{
-					receivedAt: DATE,
-					endsAt: DATE,
-					reference: 'sub_1Example',
-					seller: true,
-					manageUrl: MANAGE_URL,
 				},
 				locale,
 			),
@@ -602,7 +455,7 @@ const EMAILS: Array<[string, string | null, Send]> = [
 					invoiceStatus: 'open',
 					amountMinor: 499,
 					currency: 'usd',
-					seller: true,
+					seller: EXAMPLE_SELLER,
 				},
 				locale,
 			),
@@ -621,7 +474,7 @@ const EMAILS: Array<[string, string | null, Send]> = [
 					amount: {...PAID_TOTALS, paidMinor: 999},
 					taxIncluded: true,
 					paymentMethod: {kind: 'none'},
-					seller: true,
+					seller: EXAMPLE_SELLER,
 				},
 				locale,
 			),
@@ -685,7 +538,7 @@ function captureService(): {service: EmailService; sent: Array<EmailMessage>} {
 	const provider: IEmailProvider = {
 		sendEmail: async (message) => {
 			sent.push(message);
-			return true;
+			return {ok: true, replyCode: '250', relay: 'primary'};
 		},
 	};
 	return {service: new EmailService(CONFIG, provider), sent};
@@ -769,6 +622,7 @@ describe('email text renderer', () => {
 			'en-US',
 			{
 				target: 'community',
+				concern: 'other',
 				reportedAt: new Date('2026-11-01T00:00:00Z'),
 				username: '',
 				communityName: '[Join](https://example.com/x) <b> \\[Open\\](https://example.com/y)',
@@ -789,6 +643,54 @@ describe('email text renderer', () => {
 
 	it('keeps names literal in plain text', () => {
 		expect(render('plain')).toContain('[Join](https://example.com/x) <b> \\[Open\\](https://example.com/y)');
+	});
+
+	it('tells self-harm reporters about support resources when nothing broke the rules', () => {
+		const text = (concern: 'self_harm' | 'other') =>
+			renderEmailTemplateText(
+				'report_resolved',
+				'en-US',
+				{
+					target: 'message',
+					concern,
+					reportedAt: new Date('2026-11-01T00:00:00Z'),
+					username: '',
+					communityName: '',
+					channelName: '',
+					outcome: 'no_violation',
+					appeals_email: null,
+				},
+				'Fluxer',
+				(template) => reportResolvedSlots(template, '123', ''),
+				{format: 'plain'},
+			);
+		expect(text('self_harm')).toContain('Thanks for looking out for them.');
+		expect(text('self_harm')).toContain('contact your local emergency number');
+		expect(text('other')).not.toContain('Thanks for looking out for them.');
+		expect(text('other')).toContain('Please keep reporting anything that worries you');
+	});
+
+	it('wraps email addresses in angle brackets in markdown text so the client links them', () => {
+		const withAppeals = (format: 'plain' | 'markdown') =>
+			renderEmailTemplateText(
+				'report_resolved',
+				'en-US',
+				{
+					target: 'other',
+					concern: 'other',
+					reportedAt: new Date('2026-11-01T00:00:00Z'),
+					username: '',
+					communityName: '',
+					channelName: '',
+					outcome: 'no_violation',
+					appeals_email: 'appeals@example.com',
+				},
+				'Fluxer',
+				(template) => reportResolvedSlots(template, '123', ''),
+				{format},
+			);
+		expect(withAppeals('markdown')).toContain('email <appeals@example.com> within 60 days');
+		expect(withAppeals('plain')).toContain('email appeals@example.com within 60 days');
 	});
 });
 
@@ -840,7 +742,7 @@ function renewalNoticeText(patch: Partial<EmailSendParams['plutonium_renewal_not
 		regular: PAID_TOTALS,
 		taxIncluded: true,
 		paymentMethod: CARD,
-		seller: true,
+		seller: EXAMPLE_SELLER,
 		...patch,
 	});
 }
@@ -851,7 +753,7 @@ function endedUnpaidText(invoiceStatus: EmailSendParams['plutonium_ended_unpaid'
 		invoiceStatus,
 		amountMinor: 499,
 		currency: 'usd',
-		seller: true,
+		seller: EXAMPLE_SELLER,
 	});
 }
 

@@ -14,6 +14,7 @@ import {
 import {useQuickReactionEmojis} from '@app/features/channel/state/QuickReactionStore';
 import {MessageDebugModal} from '@app/features/devtools/components/debug/MessageDebugModal';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
+import FavoritesRollout from '@app/features/favorites/state/FavoritesRollout';
 import {
 	ADD_REACTION_DESCRIPTOR,
 	BOOKMARK_MESSAGE_DESCRIPTOR,
@@ -21,6 +22,7 @@ import {
 	COPY_MESSAGE_LINK_DESCRIPTOR,
 	DELETE_MESSAGE_DESCRIPTOR,
 	EDIT_MESSAGE_DESCRIPTOR,
+	END_POLL_NOW_DESCRIPTOR,
 	MARK_AS_UNREAD_DESCRIPTOR,
 	PIN_MESSAGE_DESCRIPTOR,
 	REMOVE_BOOKMARK_DESCRIPTOR,
@@ -33,6 +35,8 @@ import {
 import * as SavedMessageCommands from '@app/features/messaging/commands/SavedMessageCommands';
 import {useMessageReactions as useMessageReactionsSnapshot} from '@app/features/messaging/hooks/useMessageReactionStore';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
+import MessagePollVotes from '@app/features/messaging/state/MessagePollVotes';
+import SavedMessageState from '@app/features/messaging/state/SavedMessageState';
 import SavedMessages from '@app/features/messaging/state/SavedMessages';
 import {openReportMessageModal} from '@app/features/moderation/utils/ReportActionUtils';
 import Permission from '@app/features/permissions/state/Permission';
@@ -49,6 +53,7 @@ import {
 	DebugMessageIcon,
 	DeleteIcon,
 	EditMessageIcon,
+	EndPollIcon,
 	ForwardIcon,
 	MarkAsUnreadIcon,
 	PinIcon,
@@ -122,6 +127,7 @@ interface MessageActionMenuOptions {
 	sourceChannel?: MessagePermissions['channel'] | null;
 	quickReactionCount?: number;
 	submenuReactionCount?: number;
+	hideReply?: boolean;
 }
 
 export const messageActionMenuItemIds = {
@@ -133,6 +139,7 @@ export const messageActionMenuItemIds = {
 	crosspost: 'message_crosspost',
 	createThread: 'create_thread',
 	edit: 'edit',
+	endPoll: 'end_poll',
 	pinMessage: 'message_pin',
 	bookmarkMessage: 'message_bookmark',
 	suppressEmbeds: 'suppress_embeds',
@@ -154,7 +161,6 @@ export interface MessageActionMenuData {
 	submenuReactionEmojis: Array<FlatEmoji>;
 	quickReactionRowVisible: boolean;
 	isFailed: boolean;
-	isSaved: boolean;
 }
 
 export const useMessageActionMenuData = (
@@ -170,16 +176,25 @@ export const useMessageActionMenuData = (
 		sourceChannel,
 		quickReactionCount = 5,
 		submenuReactionCount = 16,
+		hideReply = false,
 	} = options;
 	const permissions = useMessagePermissions(message, sourceChannel);
 	const handlers = useMemo(
 		() => createMessageActionHandlers(message, {i18n, onClose, channel: permissions?.channel ?? sourceChannel}),
 		[message, permissions?.channel, sourceChannel, onClose, i18n.locale],
 	);
-	const isSaved = SavedMessages.isSaved(message.id);
+	const supportsInteractiveActions = !isClientSystemMessage(message);
+	const canBookmark = message.isUserMessage() && supportsInteractiveActions;
+	const favoritesEnabled = FavoritesRollout.enabled;
+	const saved = favoritesEnabled ? SavedMessageState.get(message.id) : SavedMessages.isSaved(message.id);
 	useEffect(() => {
-		void SavedMessageCommands.ensureAllLoaded();
-	}, []);
+		if (!favoritesEnabled) void SavedMessageCommands.ensureAllLoaded();
+	}, [favoritesEnabled]);
+	useEffect(() => {
+		if (favoritesEnabled && canBookmark && message.state === MessageStates.SENT) {
+			SavedMessageCommands.refreshSavedStateIfStale(message.channelId, message.id);
+		}
+	}, [favoritesEnabled, canBookmark, message.state, message.channelId, message.id]);
 	const channel = permissions?.channel ?? sourceChannel ?? null;
 	const shouldBuildQuickReactions = permissions?.canAddReactions === true && message.state === MessageStates.SENT;
 	const reactionEmojiLimit = Math.max(quickReactionCount, submenuReactionCount);
@@ -203,7 +218,6 @@ export const useMessageActionMenuData = (
 	);
 	const [isSpeaking, setIsSpeaking] = useState(TtsUtils.isSpeaking());
 	const [voiceReady, setVoiceReady] = useState(TtsUtils.hasVoices());
-	const supportsInteractiveActions = !isClientSystemMessage(message);
 	useEffect(() => {
 		if (!TtsUtils.isSupported()) {
 			return;
@@ -287,7 +301,7 @@ export const useMessageActionMenuData = (
 					),
 				});
 			}
-			if (message.isUserMessage() && supportsInteractiveActions && permissions?.canSendMessages) {
+			if (message.isUserMessage() && supportsInteractiveActions && permissions?.canSendMessages && !hideReply) {
 				interactionActions.push({
 					id: messageActionMenuItemIds.reply,
 					icon: <ReplyIcon size={20} data-flx="channel.message-action-menu.groups.reply-icon" />,
@@ -325,13 +339,26 @@ export const useMessageActionMenuData = (
 					onClick: () => openCreateThread(permissions.channel, message.id),
 				});
 			}
-			if (message.isCurrentUserAuthor() && message.isUserMessage() && !message.messageSnapshots) {
+			if (message.isCurrentUserAuthor() && message.isUserMessage() && !message.messageSnapshots && !message.poll) {
 				interactionActions.push({
 					id: messageActionMenuItemIds.edit,
 					icon: <EditMessageIcon size={20} data-flx="channel.message-action-menu.groups.edit-message-icon" />,
 					label: i18n._(EDIT_MESSAGE_DESCRIPTOR),
 					onClick: handlers.handleEditMessage,
 					shortcut: <KeybindHint action="message_edit" data-flx="channel.message-action-menu.groups.keybind-hint--5" />,
+				});
+			}
+			if (
+				message.isCurrentUserAuthor() &&
+				message.poll &&
+				message.state === MessageStates.SENT &&
+				MessagePollVotes.isOpen(message.id, Date.now())
+			) {
+				interactionActions.push({
+					id: messageActionMenuItemIds.endPoll,
+					icon: <EndPollIcon size={20} data-flx="channel.message-action-menu.groups.end-poll-icon" />,
+					label: i18n._(END_POLL_NOW_DESCRIPTOR),
+					onClick: handlers.handleEndPoll,
 				});
 			}
 			if (message.isUserMessage() && permissions?.canPinMessage) {
@@ -343,12 +370,18 @@ export const useMessageActionMenuData = (
 					shortcut: <KeybindHint action="message_pin" data-flx="channel.message-action-menu.groups.keybind-hint--6" />,
 				});
 			}
-			if (message.isUserMessage() && supportsInteractiveActions) {
+			if (canBookmark) {
 				managementActions.push({
 					id: messageActionMenuItemIds.bookmarkMessage,
-					icon: <BookmarkIcon size={20} filled={isSaved} data-flx="channel.message-action-menu.groups.bookmark-icon" />,
-					label: isSaved ? i18n._(REMOVE_BOOKMARK_DESCRIPTOR) : i18n._(BOOKMARK_MESSAGE_DESCRIPTOR),
-					onClick: handlers.handleSaveMessage(isSaved),
+					icon: (
+						<BookmarkIcon
+							size={20}
+							filled={saved === true}
+							data-flx="channel.message-action-menu.groups.bookmark-icon"
+						/>
+					),
+					label: saved === true ? i18n._(REMOVE_BOOKMARK_DESCRIPTOR) : i18n._(BOOKMARK_MESSAGE_DESCRIPTOR),
+					onClick: handlers.handleSaveMessage(saved),
 					shortcut: (
 						<KeybindHint action="message_bookmark" data-flx="channel.message-action-menu.groups.keybind-hint--7" />
 					),
@@ -478,7 +511,8 @@ export const useMessageActionMenuData = (
 	}, [
 		message,
 		handlers,
-		isSaved,
+		canBookmark,
+		saved,
 		onClose,
 		onDelete,
 		onOpenEmojiPicker,
@@ -494,6 +528,7 @@ export const useMessageActionMenuData = (
 		handleSpeakMessage,
 		handleReportMessage,
 		handleDebugMessage,
+		hideReply,
 		i18n.locale,
 	]);
 	const quickReactionRowVisible =
@@ -506,6 +541,5 @@ export const useMessageActionMenuData = (
 		submenuReactionEmojis,
 		quickReactionRowVisible,
 		isFailed: message.state === MessageStates.FAILED,
-		isSaved,
 	};
 };

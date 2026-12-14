@@ -55,8 +55,6 @@ import {HttpStatus} from '@fluxer/constants/src/HttpConstants';
 import type {UserPrivate} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {actionBound, makeAutoObservable} from 'mobx';
 
-export {AccountInstanceMismatchError} from '@app/features/platform/state/auth_session/AuthSessionAccountCatalog';
-export {AuthSessionRuntimeUnavailableError} from '@app/features/platform/state/auth_session/AuthSessionCheckpoint';
 export type {AuthSessionDependencies} from '@app/features/platform/state/auth_session/AuthSessionDependencies';
 export type {
 	AuthSessionLoginRequest,
@@ -64,7 +62,6 @@ export type {
 	AuthSessionValidatedSwitchOptions,
 } from '@app/features/platform/state/auth_session/AuthSessionLifecycle';
 export {SessionExpiredError} from '@app/features/platform/state/auth_session/AuthSessionLifecycle';
-export {DesktopAccountAuthorityError} from '@app/features/platform/state/auth_session/SessionCredentialMirror';
 export {type Account, SessionState};
 
 const logger = new Logger('SessionManager');
@@ -216,6 +213,10 @@ export class AuthSessionManager {
 		await this.deps.credentialMirror.persist(this.accountPersistence.pointer(resolved.account));
 	}
 
+	async startSignedOutOnNextStart(): Promise<void> {
+		await this.deps.credentialMirror.persist(emptyStoredSessionMirror());
+	}
+
 	get currentAccount(): Account | null {
 		const accountKey = this.currentAccountKey;
 		if (accountKey === null) return null;
@@ -228,10 +229,6 @@ export class AuthSessionManager {
 
 	getAccount(accountKey: string): Account | null {
 		return this.accountCatalog.resolve(this.accounts, accountKey)?.account ?? null;
-	}
-
-	requireSwitchableAccount(accountKey: string): Account {
-		return this.accountCatalog.requireSwitchTarget(this.accounts, this.currentAccountKey, accountKey).account;
 	}
 
 	private send(event: AuthSessionMachineEvent): void {

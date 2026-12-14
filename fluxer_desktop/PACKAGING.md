@@ -26,8 +26,8 @@ The version isn't stored in the source tree, and you pass it to the build as `BU
 | --- | --- | --- |
 | Node.js | 26 | Everything in JavaScript |
 | pnpm | 11, ideally the version in `packageManager` in the root `package.json` | Installing JavaScript dependencies |
-| Rust | 1.98.1 in our CI, with the `wasm32-unknown-unknown` target | The native modules, `fluxer-ci` and the WebAssembly crates |
-| wasm-bindgen-cli | The `wasm-bindgen` version in the root `Cargo.lock` (0.2.128 at the time of writing) | Generating JavaScript bindings for the WebAssembly crates |
+| Rust | 1.100.1 in our CI, with the `wasm32-unknown-unknown` target | The native modules, `fluxer-ci` and the WebAssembly crates |
+| wasm-bindgen-cli | The `wasm-bindgen` version in the root `Cargo.lock` (0.2.130 at the time of writing) | Generating JavaScript bindings for the WebAssembly crates |
 | clang that can target wasm32, plus llvm-ar | Any recent LLVM | The C code inside the WebAssembly crates (zstd and libwebp) |
 | libclang | Any recent LLVM | bindgen in the PipeWire, libfido2 and hunspell crates |
 | C and C++ compiler | GCC or clang | Bundled SQLite and hunspell, and ring |
@@ -108,7 +108,7 @@ The result is in `fluxer_desktop/dist-electron/linux-unpacked/`, or `linux-arm64
 | `BUILD_CHANNEL` | `stable` | `stable`, `canary` or `development`. It picks the app name, app ID, icons, data directory and the instance the app opens. The build passes the same value to the web app. |
 | `BUILD_VERSION` | empty | The release version. Without it the app reports a development version. |
 | `NODE_ENV` | `development` | Set it to `production` for minified bundles and release native builds. |
-| `FLUXER_OFFLINE` | off | `1` turns off the built-in updater and the app's own `.desktop` file, gives the app its own data directory (see [Desktop integration](#desktop-integration)) and turns the WebAssembly size budgets into warnings. Distribution builds should set it. |
+| `FLUXER_OFFLINE` | off | `1` turns off the built-in updater, its "Check for updates" menu items and the app's own `.desktop` file, gives the app its own data directory (see [Desktop integration](#desktop-integration)) and turns the WebAssembly size budgets into warnings. Distribution builds should set it. |
 | `FLUXER_LAUNCH_COMMAND` | empty | The command your package installs, such as `fluxer` or `/usr/bin/fluxer`. The app writes it into the autostart entry when the user turns on start at login. Without it the app writes the path of the running Electron binary, which is wrong when you start a system Electron with a wrapper, and goes stale when that path changes with each update. A plain command name is looked up on `PATH`. |
 | `FLUXER_ALLOW_STOCK_ELECTRON` | off | `1` lets electron-builder package any Electron with the same major version as ours. See [Electron](#electron). |
 | `FLUXER_SYSTEM_LIBS` | off | `1` stops the build from copying libfido2 and its dependencies next to the webauthn module, so it uses the system libraries. |
@@ -197,6 +197,8 @@ The entry needs `MimeType=x-scheme-handler/fluxer;` so `fluxer://` links open th
 `fluxer_desktop/packaging/linux/app.fluxer.Fluxer.desktop` and the matching metainfo files are for our Flatpak, which uses a different app ID. Use them as a template if you like, but install the entry under the desktop entry ID above.
 
 When you repack one of our AppImage or tar.gz releases, which aren't offline builds, set `FLUXER_DISABLE_DESKTOP_FILE=1` at runtime to stop the app from writing its own `.desktop` file.
+
+A build that isn't an offline build still updates the web app inside the user's data directory, but it never offers a new desktop version when it runs in a Flatpak or a Snap, or when the user can't write to the directory of the executable, as with a package installed under `/usr` or `/opt`. A manual update check then says that updates come from the package manager. If your package installs somewhere the user can write, set `FLUXER_DISABLE_UPDATE_CHECK=1` at runtime, for example in your wrapper script, or pass `--fluxer-disable-update-check`.
 
 An offline build keeps its data in its own directory, `~/.config/fluxer-distro` for stable and `~/.config/fluxercanary-distro` for canary. Our own packages use `~/.config/fluxer` and update the web app inside it, so a distribution build that lags behind would otherwise open data written by a newer version. Users who switch from our packages to yours sign in again.
 

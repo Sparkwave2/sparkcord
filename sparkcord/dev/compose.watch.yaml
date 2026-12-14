@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Used by `dev.sh watch`: serves the web app straight from the host's fluxer_app/dist
+# (rebuilt by rspack in watch mode) instead of the one baked into the image. dev.sh copies
+# the release's emoji, avatar and badge pictures into dist first.
+
+services:
+  fluxer:
+    volumes:
+      - ../../fluxer_app/dist:/opt/fluxer/current/app/static:ro

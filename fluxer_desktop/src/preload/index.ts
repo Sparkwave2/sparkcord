@@ -7,6 +7,7 @@ import {
 	LOCAL_DEVELOPMENT_INSTANCE_URL,
 	SPARKCORD_LOCAL_INSTANCE_URL,
 	RELEASE_RENDERER_MEMORY_CHANNEL,
+	WINDOW_SHOWN_CHANGE_CHANNEL,
 } from '@electron/common/Constants';
 import {IS_OFFLINE_BUILD} from '@electron/common/OfflineBuild';
 import {readExactPlainRecord} from '@electron/common/PlainRecord';
@@ -21,6 +22,7 @@ import type {
 	DesktopWindowBehaviorSettings,
 	DisplayMediaPortalSurfacePreference,
 	DisplayMediaRequestInfo,
+	DownloadEntryEvent,
 	DownloadFileResult,
 	ElectronAPI,
 	GetDesktopSourcesOptions,
@@ -82,6 +84,7 @@ import {DESKTOP_API_ATTACHMENT_AUTHORIZATION_CHANNEL} from '@fluxer/desktop_ipc/
 import type {DesktopCapabilityManifest} from '@fluxer/desktop_ipc/src/CapabilityManifest';
 import {DESKTOP_CAPABILITY_MANIFEST_CHANNEL} from '@fluxer/desktop_ipc/src/CapabilityManifest';
 import {DESKTOP_DIRECT_MESSAGES_AVAILABLE_CHANNEL} from '@fluxer/desktop_ipc/src/DirectMessagesContract';
+import {FAVORITES_COPIES_CHANNELS, type FavoritesCopiesStatus} from '@fluxer/desktop_ipc/src/FavoritesCopiesContract';
 import {
 	DESKTOP_INSTANCE_PRODUCT_NAME_CHANNEL,
 	readInstanceProductName,
@@ -114,7 +117,7 @@ const CUSTOM_TITLEBAR_HEIGHT = '32px';
 const NATIVE_TITLEBAR_HEIGHT = '0px';
 const STARTUP_NATIVE_TITLEBAR_ID = 'fluxer-startup-native-titlebar';
 const SERVED_PRODUCT_NAME_SELECTOR = 'meta[name="apple-mobile-web-app-title"]:not([data-fluxer-branding])';
-const DESKTOP_CAPABILITY_MANIFEST_KEYS = Object.freeze(['appStore', 'gatewaySocket'] as const);
+const DESKTOP_CAPABILITY_MANIFEST_KEYS = Object.freeze(['appStore', 'gatewaySocket', 'youtubeNoCookie'] as const);
 
 class DesktopCapabilityManifestContractError extends TypeError {
 	public constructor(reason: string, options?: ErrorOptions) {
@@ -375,7 +378,7 @@ function readDesktopCapabilityManifest(): DesktopCapabilityManifest {
 	const manifest = readExactPlainRecord({value, expectedKeys: DESKTOP_CAPABILITY_MANIFEST_KEYS});
 	if (manifest === null) {
 		throw new DesktopCapabilityManifestContractError(
-			'the main process response must be a plain object with exactly appStore and gatewaySocket',
+			'the main process response must be a plain object with exactly appStore, gatewaySocket and youtubeNoCookie',
 		);
 	}
 	if (typeof manifest.appStore !== 'boolean') {
@@ -384,7 +387,14 @@ function readDesktopCapabilityManifest(): DesktopCapabilityManifest {
 	if (typeof manifest.gatewaySocket !== 'boolean') {
 		throw new DesktopCapabilityManifestContractError('gatewaySocket must be a boolean');
 	}
-	return {appStore: manifest.appStore, gatewaySocket: manifest.gatewaySocket};
+	if (typeof manifest.youtubeNoCookie !== 'boolean') {
+		throw new DesktopCapabilityManifestContractError('youtubeNoCookie must be a boolean');
+	}
+	return {
+		appStore: manifest.appStore,
+		gatewaySocket: manifest.gatewaySocket,
+		youtubeNoCookie: manifest.youtubeNoCookie,
+	};
 }
 
 function reportPrebootTheme(renderer: typeof ipcRenderer): void {
@@ -477,6 +487,22 @@ const api: ElectronAPI = {
 	cacheVoiceBackgroundMedia: (options) => ipcRenderer.invoke('voice-background-media-cache:write', options),
 	readVoiceBackgroundMedia: (id) => ipcRenderer.invoke('voice-background-media-cache:read', id),
 	deleteVoiceBackgroundMedia: (id) => ipcRenderer.invoke('voice-background-media-cache:delete', id),
+	favoritesCopies: {
+		configure: (config) => ipcRenderer.invoke(FAVORITES_COPIES_CHANNELS.configure, config),
+		sync: (items) => ipcRenderer.send(FAVORITES_COPIES_CHANNELS.sync, items),
+		retry: () => ipcRenderer.invoke(FAVORITES_COPIES_CHANNELS.retry),
+		setOnline: (online) => ipcRenderer.send(FAVORITES_COPIES_CHANNELS.online, online),
+		chooseFolder: () => ipcRenderer.invoke(FAVORITES_COPIES_CHANNELS.chooseFolder),
+		openFolder: () => ipcRenderer.invoke(FAVORITES_COPIES_CHANNELS.openFolder),
+		reveal: (id) => ipcRenderer.invoke(FAVORITES_COPIES_CHANNELS.reveal, id),
+		readFile: (id) => ipcRenderer.invoke(FAVORITES_COPIES_CHANNELS.readFile, id),
+		defaultFolder: (accountId) => ipcRenderer.invoke(FAVORITES_COPIES_CHANNELS.defaultFolder, accountId),
+		onStatus: (callback) => {
+			const handler = (_event: Electron.IpcRendererEvent, status: FavoritesCopiesStatus) => callback(status);
+			ipcRenderer.on(FAVORITES_COPIES_CHANNELS.status, handler);
+			return () => ipcRenderer.removeListener(FAVORITES_COPIES_CHANNELS.status, handler);
+		},
+	},
 	getDesktopTroubleshootingSettings: (): Promise<DesktopTroubleshootingSettings> =>
 		ipcRenderer.invoke('desktop-troubleshooting-get'),
 	setDesktopDisableHardwareAcceleration: (
@@ -503,7 +529,39 @@ const api: ElectronAPI = {
 		ipcRenderer.send('window-close');
 	},
 	windowIsMaximized: (): Promise<boolean> => ipcRenderer.invoke('window-is-maximized'),
-
+	windowIsShown: (): Promise<boolean> => ipcRenderer.invoke('window-is-shown'),
+	onWindowShownChange: (callback: (shown: boolean) => void): (() => void) => {
+		const handler = (_event: Electron.IpcRendererEvent, shown: boolean): void => {
+			callback(shown);
+		};
+		ipcRenderer.on(WINDOW_SHOWN_CHANGE_CHANNEL, handler);
+		return () => {
+			ipcRenderer.removeListener(WINDOW_SHOWN_CHANGE_CHANNEL, handler);
+		};
+	},
+	onDownloadsChanged: (handler: (entries: Array<DownloadEntryEvent>) => void): (() => void) => {
+		const listener = (_event: Electron.IpcRendererEvent, entries: Array<DownloadEntryEvent>): void => handler(entries);
+		ipcRenderer.on('downloads-changed', listener);
+		return () => {
+			ipcRenderer.off('downloads-changed', listener);
+		};
+	},
+	downloadsList: (): Promise<Array<DownloadEntryEvent>> => ipcRenderer.invoke('downloads-list'),
+	downloadCancel: (id: string): void => {
+		ipcRenderer.send('download-cancel', id);
+	},
+	downloadOpen: (id: string): void => {
+		ipcRenderer.send('download-open', id);
+	},
+	downloadReveal: (id: string): void => {
+		ipcRenderer.send('download-reveal', id);
+	},
+	downloadDismiss: (id: string): void => {
+		ipcRenderer.send('download-dismiss', id);
+	},
+	downloadsClear: (): void => {
+		ipcRenderer.send('downloads-clear');
+	},
 	popoutSetAlwaysOnTop: (key: string, flag: boolean): Promise<boolean> =>
 		ipcRenderer.invoke('popout:set-always-on-top', key, flag),
 	popoutFocus: (key: string): Promise<boolean> => ipcRenderer.invoke('popout:focus', key),
@@ -576,6 +634,7 @@ const api: ElectronAPI = {
 	downloadFile: (url: string, defaultPath: string, sha256?: string | null): Promise<DownloadFileResult> =>
 		ipcRenderer.invoke('download-file', {url, defaultPath, sha256}),
 	passkeyIsSupported: (): Promise<boolean> => ipcRenderer.invoke('passkey-is-supported'),
+	passkeySupportsPhone: (): Promise<boolean> => ipcRenderer.invoke('passkey-supports-phone'),
 	passkeyAuthenticate: (
 		options: PublicKeyCredentialRequestOptionsJSON,
 		requestContext?: {pin?: string; instanceKey?: string},

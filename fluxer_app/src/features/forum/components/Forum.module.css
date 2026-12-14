@@ -493,6 +493,14 @@
 	overflow: hidden;
 }
 
+.cardOpenTarget {
+	display: flex;
+	flex: 1;
+	flex-direction: inherit;
+	gap: inherit;
+	min-width: 0;
+}
+
 .cardGrid .cardBody {
 	padding: 0.75rem;
 }
@@ -587,9 +595,6 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* Lays out from the end edge and wraps whatever does not fit onto a clipped second line, so a part is dropped whole
-   instead of cut mid-word. The zero-width anchor comes first so the time drops when it cannot fit, and the new count
-   comes last so it drops before the time. */
 .cardFooter > .cardFooterRest {
 	display: flex;
 	flex: 1 1 0;
@@ -671,6 +676,16 @@
 	aspect-ratio: 4 / 3;
 	overflow: hidden;
 	background-color: var(--background-tertiary);
+}
+
+.cardMediaViewer {
+	display: block;
+	flex-shrink: 0;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	font: inherit;
+	cursor: zoom-in;
 }
 
 .cardMediaImage {
@@ -778,6 +793,8 @@
 }
 
 .emptyIcon {
+	width: 3rem;
+	height: 3rem;
 	color: var(--text-tertiary);
 }
 
