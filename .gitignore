@@ -63,6 +63,7 @@
 # Sparkcord local dev stack (downloaded bundle, secrets, data)
 /sparkcord/dev/stack/
 /sparkcord/dev/server/
+/sparkcord/dev/server-bundle/
 
 # Sparkcord theme preset images: the originals stay out of git; the generated WebP files
 # the app uses (fluxer_app/assets/assets/theme-presets) are committed, so every install

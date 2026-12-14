@@ -15,6 +15,7 @@
 #   sparkcord/dev/dev.sh logs [args] follow logs (e.g. `logs fluxer`)
 #   sparkcord/dev/dev.sh ctl <args>  run a fluxerd command, e.g. `ctl ps` or `ctl logs api`
 #   sparkcord/dev/dev.sh token       print the first-admin setup token
+#   sparkcord/dev/dev.sh bundle      pack the last build into one file for a real server
 #   sparkcord/dev/dev.sh clean       stop and delete the data, images and build cache
 #
 # Works in Git Bash on Windows, Linux and macOS. Needs Docker, curl, openssl
@@ -97,8 +98,32 @@ cmd_build_image() {
 		echo "No web app build yet. Run: sparkcord/dev/dev.sh build-app" >&2
 		exit 1
 	}
-	docker build -f "$DEV_DIR/Dockerfile" --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg ASSETS_IMAGE="$ASSETS_IMAGE" \
+	docker build -f "$DEV_DIR/Dockerfile" --build-arg BASE_IMAGE="$BASE_IMAGE" \
+		--build-arg SPARKCORD_VERSION="$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo dev)" \
+		--build-context assets="docker-image://$ASSETS_IMAGE" \
 		--build-context api="$REPO_DIR/fluxer_api/dist" -t "$IMAGE" "$DEV_DIR/tracker"
+}
+
+# Packs the last build into one file that installs on any server with Docker, whatever its
+# processor: sparkcord/dev/server-bundle/sparkcord-server-<commit>.tar.gz.
+cmd_bundle() {
+	local version out work cid
+	version="$(git -C "$REPO_DIR" rev-parse --short HEAD)"
+	out="$DEV_DIR/server-bundle"
+	work="$out/sparkcord-server-$version"
+	rm -rf "$out"
+	mkdir -p "$work/assets"
+	cid="$(docker create "$ASSETS_IMAGE" true)"
+	docker cp -q "$cid:/dist" "$(native_path "$work")/assets/dist"
+	docker rm "$cid" >/dev/null
+	cp -r "$REPO_DIR/fluxer_api/dist" "$work/api"
+	cp -r "$DEV_DIR/tracker" "$DEV_DIR/caddy.d" "$DEV_DIR/Dockerfile" "$REPO_DIR/sparkcord/UPSTREAM" \
+		"$DEV_DIR/install.sh" "$DEV_DIR/compose.server.yaml" "$REPO_DIR/sparkcord/UPDATE_SERVER.md" "$work/"
+	echo "$version" >"$work/VERSION"
+	find "$work" -name '*.map' -delete
+	tar -C "$out" -czf "$out/sparkcord-server-$version.tar.gz" "sparkcord-server-$version"
+	rm -rf "$work"
+	ls -lh "$out"
 }
 
 cmd_build_assets() {
@@ -218,6 +243,7 @@ case "${1:-}" in
 	build-app) cmd_build_assets && cmd_build_image ;;
 	watch) cmd_watch ;;
 	sync-wasm) cmd_sync_wasm ;;
+	bundle) cmd_bundle ;;
 	theme-images) node "$DEV_DIR/theme-images.mjs" ;;
 	up) cmd_up ;;
 	down) compose down ;;
@@ -226,5 +252,5 @@ case "${1:-}" in
 	ps) compose ps ;;
 	token) compose exec -T fluxer fluxerd setup-token ;;
 	clean) cmd_clean ;;
-	*) sed -n '4,22p' "$0"; exit 1 ;;
+	*) sed -n '4,23p' "$0"; exit 1 ;;
 esac

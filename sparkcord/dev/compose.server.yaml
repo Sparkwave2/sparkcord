@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Sparkcord on a real server. Save as compose.override.yaml next to Fluxer's compose.yaml
+# and fluxer.env: docker compose reads it on its own. It swaps in the Sparkcord image, adds
+# the tracker for peer-to-peer file sharing, and mounts Sparkcord's edge routes.
+# SPARKCORD_TURN_SECRET goes in .env in the same folder.
+
+services:
+  fluxer:
+    image: sparkcord/fluxer:${SPARKCORD_VERSION:-current}
+    pull_policy: never
+    volumes:
+      - ./caddy.d:/etc/fluxer/caddy.d:ro
+
+  tracker:
+    image: sparkcord/tracker:${SPARKCORD_VERSION:-current}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      STUN_PRIMARY: ${FLUXER_LIVEKIT_STUN_PRIMARY:-stun.l.google.com:19302}
+      STUN_SECONDARY: ${FLUXER_LIVEKIT_STUN_SECONDARY:-stun1.l.google.com:19302}
+      TURN_SERVERS: ${FLUXER_LIVEKIT_TURN_SERVERS:-[]}
+      TURN_SECRET: ${SPARKCORD_TURN_SECRET:-}
+      TURN_PORT: ${SPARKCORD_TURN_PORT:-3478}
+      # Where the TURN relay is, when it isn't on the address people open Sparkcord at.
+      TURN_HOST: ${SPARKCORD_TURN_HOST:-}
