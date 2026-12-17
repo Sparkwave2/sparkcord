@@ -587,9 +587,10 @@ class DiscordBridge {
 		const {author} = message;
 		const base = {
 			username: webhookName(await this.senderName(active, message)),
-			avatar_url: author.avatar
-				? `${Config.endpoints.media}/avatars/${author.id}/${author.avatar}.png?size=128`
-				: undefined,
+			// Discord fetches the picture itself, so it only shows when this server can be reached.
+			avatar_url:
+				message.proxy?.avatar_url ??
+				(author.avatar ? `${Config.endpoints.media}/avatars/${author.id}/${author.avatar}.png?size=128` : undefined),
 			allowed_mentions: {parse: [], users: converted.mentionedUsers.slice(0, 100)},
 		};
 		const parts = content ? splitContent(content, DISCORD_MAX_CONTENT) : [''];

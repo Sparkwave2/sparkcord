@@ -25,7 +25,7 @@ export interface SparkcordMessage {
 	content?: string;
 	webhook_id?: string | null;
 	author: {id: string; username: string; global_name?: string | null; avatar?: string | null};
-	proxy?: {name: string} | null;
+	proxy?: {name: string; avatar_url?: string | null} | null;
 	mentions?: ReadonlyArray<{id: string; username: string; global_name?: string | null}>;
 	mention_channels?: ReadonlyArray<{id: string; name: string}>;
 	attachments?: ReadonlyArray<{id: string; filename: string; size: number; url?: string | null}>;
