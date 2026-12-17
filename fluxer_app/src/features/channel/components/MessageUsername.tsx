@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {NameFlag} from '@app/features/profile_place/ProfilePlace';
 import {useContextMenuHoverState} from '@app/features/app/hooks/useContextMenuHoverState';
 import {CrosspostCommunityPopout} from '@app/features/channel/components/CrosspostCommunityPopout';
 import {useMaybeMessageViewContext} from '@app/features/channel/components/MessageViewContext';
@@ -105,6 +106,7 @@ export const MessageUsername = observer(
 							proxyPronouns={proxy?.pronouns}
 						/>
 					)}
+					{!previewName && !proxy && !message.webhookId && <NameFlag userId={user.id} />}
 				</span>
 			</FocusRing>
 		);

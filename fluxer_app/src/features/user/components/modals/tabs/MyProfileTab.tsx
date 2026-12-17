@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {ProfilePlaceSettings} from '@app/features/profile_place/ProfilePlaceSettings';
 import {AvatarCosmeticPicker} from '@app/features/avatar_cosmetics/AvatarCosmeticPicker';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import {EmailVerificationAlert} from '@app/features/app/components/dialogs/components/EmailVerificationAlert';
@@ -891,6 +892,9 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											disabled={isPronounsDisabled}
 										/>
 									</div>
+									{!isPerGuildProfile && (
+										<ProfilePlaceSettings userId={user.id} disabled={isProfileCustomizationLocked} />
+									)}
 									<NameFontPicker
 										userId={user.id}
 										guildId={selectedGuildId}

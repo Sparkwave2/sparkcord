@@ -27,6 +27,7 @@ import {SlugModeController} from '@app/api/sparkcord/SlugModeController';
 import {YouTubeInfoController} from '@app/api/sparkcord/YouTubeInfoController';
 import {TupperController} from '@app/api/tupper/TupperController';
 import {NameFontController} from '@app/api/name_font/NameFontController';
+import {ProfilePlaceController} from '@app/api/profile_place/ProfilePlaceController';
 import {AvatarCosmeticController} from '@app/api/avatar_cosmetic/AvatarCosmeticController';
 import {VirusTotalController} from '@app/api/virustotal/VirusTotalController';
 import {GroupNameColorController} from '@app/api/group_name_color/GroupNameColorController';
@@ -92,6 +93,7 @@ export function registerControllers(routes: HonoApp, config: APIConfig): void {
 	DiscordBridgeController(routes);
 	YouTubeInfoController(routes);
 	NameFontController(routes);
+	ProfilePlaceController(routes);
 	GroupNameColorController(routes);
 	AvatarCosmeticController(routes);
 	VirusTotalController(routes);

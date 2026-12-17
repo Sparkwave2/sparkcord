@@ -20,6 +20,8 @@ interface Prefs {
 	cornerRoundingPercent: number;
 	/** Show pronouns after names in messages. */
 	showPronouns: boolean;
+	/** Show the country flag people chose on their profile after their names. */
+	showCountryFlags: boolean;
 	/** Show usernames everywhere instead of display names and nicknames. */
 	showUsernames: boolean;
 	/** Show which kind of app (web, desktop, mobile) other people are on. */
@@ -46,6 +48,7 @@ const DEFAULTS: Prefs = {
 	themeTintPercent: 35,
 	cornerRoundingPercent: 100,
 	showPronouns: false,
+	showCountryFlags: false,
 	showUsernames: false,
 	showPlatformIcons: true,
 	hidePlatform: false,

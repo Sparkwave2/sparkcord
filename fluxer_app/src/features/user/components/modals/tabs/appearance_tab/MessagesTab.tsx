@@ -94,6 +94,14 @@ const HIDE_MY_LATENCY_HELP_DESCRIPTOR = msg({
 		'Messages you send from this device are never marked as sent on a slow connection. Set it on each device you want hidden.',
 	comment: 'Help text of the setting that stops your messages from being marked as sent with high latency.',
 });
+const SHOW_COUNTRY_FLAGS_DESCRIPTOR = msg({
+	message: 'Show country flags next to names',
+	comment: 'Switch in appearance settings: show the flag of the country people chose on their profile.',
+});
+const SHOW_COUNTRY_FLAGS_HELP_DESCRIPTOR = msg({
+	message: 'In messages and the member list, for people who picked a country on their profile.',
+	comment: 'Help text under the switch for showing country flags next to names.',
+});
 const SHOW_PRONOUNS_DESCRIPTOR = msg({
 	message: 'Show pronouns next to names',
 	comment: 'Sparkcord setting in Appearance > Messages.',
@@ -341,6 +349,14 @@ export const MessagesTabContent: React.FC = observer(() => {
 					description={i18n._(SHOW_PRONOUNS_HELP_DESCRIPTOR)}
 					value={SparkcordPrefs.get('showPronouns')}
 					onChange={(value) => SparkcordPrefs.set('showPronouns', value)}
+				/>
+			</div>
+			<div className={styles.switchWrapper}>
+				<Switch
+					label={i18n._(SHOW_COUNTRY_FLAGS_DESCRIPTOR)}
+					description={i18n._(SHOW_COUNTRY_FLAGS_HELP_DESCRIPTOR)}
+					value={SparkcordPrefs.get('showCountryFlags')}
+					onChange={(value) => SparkcordPrefs.set('showCountryFlags', value)}
 				/>
 			</div>
 			<div className={styles.switchWrapper}>

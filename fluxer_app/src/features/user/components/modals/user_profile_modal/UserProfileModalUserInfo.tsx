@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {ProfilePlace} from '@app/features/profile_place/ProfilePlace';
 import {CustomStatusDisplay} from '@app/features/app/components/shared/custom_status_display/CustomStatusDisplay';
 import {UserTag} from '@app/features/channel/components/ChannelUserTag';
 import {MemberName} from '@app/features/role_style/MemberName';
@@ -91,6 +92,7 @@ export const UserInfo: React.FC<UserInfoProps> = observer(({user, profile, guild
 							{effectiveProfile.pronouns}
 						</div>
 					)}
+					{!user.bot && <ProfilePlace userId={user.id} />}
 					<div className={userProfileModalStyles.customStatusRow} data-flx="user.user-profile-modal.user-info.div--10">
 						<CustomStatusDisplay
 							userId={user.id}

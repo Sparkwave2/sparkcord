@@ -3636,6 +3636,10 @@ msgstr "7 dies"
 msgid "a channel"
 msgstr "un canal"
 
+#: src/features/profile_place/ProfilePlaceSettings.tsx
+msgid "A city, a region, anything"
+msgstr ""
+
 #. Shown under the "This emoji is from" or "This sticker is from" label in the expression info card when the source community is private to the viewer or cannot be reached.
 #: src/features/expressions/components/ExpressionInfoCard.tsx
 msgid "A community that is either invite-only or unavailable."
@@ -6253,6 +6257,11 @@ msgstr "Tothom, després que l'aprovis"
 
 #: src/features/user/components/modals/tabs/VirusTotalTab.tsx
 msgid "API key"
+msgstr ""
+
+#. Tag next to bots on Discord, in channels linked to a Discord server. Discord calls them apps. Keep it one short word.
+#: src/features/channel/components/ChannelUserTag.tsx
+msgid "App"
 msgstr ""
 
 #. Inline notice on Linux when isolated per-app audio capture is unavailable.
@@ -13129,6 +13138,10 @@ msgstr ""
 msgid "Couldn't save your changes. Try again."
 msgstr "No s'han pogut desar els canvis. Torna-ho a provar."
 
+#: src/features/profile_place/ProfilePlaceSettings.tsx
+msgid "Couldn't save your country and location. Try again."
+msgstr ""
+
 #. Error under the group chat name colour picker in profile settings.
 #: src/features/group_name_color/GroupNameColorPicker.tsx
 msgid "Couldn't save your group chat colour. Try again."
@@ -13395,6 +13408,10 @@ msgstr "No s'ha pogut desistir. Torna-ho a provar o contacta amb el servei d'ass
 #: src/features/channel/components/channel_header_components/developer_tools/MockingMenu.tsx
 msgid "Countdown timer"
 msgstr "Temporitzador de compte enrere"
+
+#: src/features/profile_place/ProfilePlaceSettings.tsx
+msgid "Country"
+msgstr ""
 
 #. Field label on the details step of the DSA report form. The country where the reporter resides, used for the legal declaration.
 #: src/features/moderation/components/report/ReportStepDetails.tsx
@@ -15967,6 +15984,7 @@ msgstr "No m'ho tornis a preguntar, accepta sempre"
 #. Short label in the app constants.
 #. Tray status menu item. User presence that suppresses notifications.
 #: src/features/app/constants/AppConstants.ts
+#: src/features/discord_bridge/DiscordPeopleList.tsx
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Do not disturb"
 msgstr "No molestis"
@@ -21751,6 +21769,7 @@ msgstr "Identitat"
 
 #. Generic presence-status label indicating the user is idle / AFK.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/discord_bridge/DiscordPeopleList.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/user/components/settings_utils/search_index/NotificationsIndex.ts
 msgid "Idle"
@@ -22297,6 +22316,11 @@ msgstr "Al canal"
 #: src/features/user/components/modals/tabs/chat_settings_tab/DisplayTab.tsx
 msgid "In channels I moderate"
 msgstr "Als canals que modero"
+
+#. Help text under the switch for showing country flags next to names.
+#: src/features/user/components/modals/tabs/appearance_tab/MessagesTab.tsx
+msgid "In messages and the member list, for people who picked a country on their profile."
+msgstr ""
 
 #. Green status in the voice panel at the bottom of the channel list while you are connected to a stage channel. Same idea as In voice chat.
 #: src/features/voice/utils/StageMessageDescriptors.ts
@@ -24717,9 +24741,14 @@ msgid "Localization"
 msgstr "Localització"
 
 #: src/features/auth/flow/HandoffApprovalFlow.tsx
+#: src/features/profile_place/ProfilePlaceSettings.tsx
 #: src/features/user/components/modals/tabs/DevicesTab.tsx
 msgid "Location"
 msgstr "Ubicació"
+
+#: src/features/profile_place/ProfilePlace.tsx
+msgid "Location:"
+msgstr ""
 
 #. Settings search synonym for the lock shown on the reply @mention button. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/NotificationsSections.ts
@@ -28393,6 +28422,7 @@ msgstr "Non-convert"
 #: src/features/channel/components/channel_header_components/developer_tools/DeveloperToolsShared.ts
 #: src/features/guild/components/modals/guild_tabs/GuildModerationTab.tsx
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogSharedMessages.ts
+#: src/features/profile_place/ProfilePlaceSettings.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
 #: src/features/voice/components/AudioSourcePickerLinux.tsx
 msgid "None"
@@ -28834,6 +28864,7 @@ msgstr "Instància oficial"
 #. Generic presence-status label indicating the user is offline.
 #. Status under a saved account in the account switcher when the app cannot reach its instance because the device is offline.
 #: src/features/auth/components/accounts/account_switcher/AccountSwitcherMessages.ts
+#: src/features/discord_bridge/DiscordPeopleList.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Offline"
 msgstr "Desconnectat"
@@ -28897,6 +28928,10 @@ msgstr "El <0>{listPriceEffectiveDate}</0> la teva subscripció passa de {listPr
 #: src/features/user/components/modals/tabs/chat_settings_tab/DisplayTab.tsx
 msgid "On click"
 msgstr "En fer clic"
+
+#: src/features/discord_bridge/DiscordPeopleList.tsx
+msgid "On Discord, in {server}"
+msgstr ""
 
 #. Label of how much space the copies use.
 #: src/features/favorites/components/FavoritesSettings.tsx
@@ -29041,6 +29076,7 @@ msgid "online"
 msgstr "en línia"
 
 #. Generic presence-status label indicating the user is connected and available.
+#: src/features/discord_bridge/DiscordPeopleList.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Online"
 msgstr "En línia"
@@ -35153,6 +35189,7 @@ msgid "Role updated"
 msgstr "S'ha actualitzat un rol"
 
 #. Generic section, column, or submenu label for community roles.
+#: src/features/discord_bridge/DiscordPeopleList.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Roles"
 msgstr "Rols"
@@ -35867,6 +35904,10 @@ msgstr "Cerca colors i lletres…"
 #: src/features/discovery/discovery/DiscoveryNavbar.tsx
 msgid "Search communities"
 msgstr "Cerca comunitats"
+
+#: src/features/profile_place/ProfilePlaceSettings.tsx
+msgid "Search countries"
+msgstr ""
 
 #. Button or menu action label in the guild emoji tab. Keep it concise.
 #: src/features/guild/components/modals/guild_tabs/GuildEmojiTab.tsx
@@ -37896,6 +37937,11 @@ msgstr "Mostra els controls de volum de cada connexió"
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Show context menu keybinds"
 msgstr "Mostra les dreceres del menú contextual"
+
+#. Switch in appearance settings: show the flag of the country people chose on their profile.
+#: src/features/user/components/modals/tabs/appearance_tab/MessagesTab.tsx
+msgid "Show country flags next to names"
+msgstr ""
 
 #: src/features/invite/components/InviteDateToggle.tsx
 msgid "Show creation date instead of expiration date"

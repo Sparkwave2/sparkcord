@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.flagWrap {
+	display: inline-flex;
+	align-items: center;
+	flex: 0 0 auto;
+	cursor: default;
+}
+
+.flag {
+	width: 1.125em;
+	height: 1.125em;
+	object-fit: contain;
+	vertical-align: -0.2em;
+	font-size: 1em;
+	line-height: 1;
+}
+
+.nameFlag {
+	display: inline-flex;
+	align-items: center;
+	margin-inline-start: 0.25rem;
+	font-size: 0.9375rem;
+	vertical-align: middle;
+}
+
+.place {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	margin-top: 0.25rem;
+	color: var(--text-primary);
+	font-size: 0.875rem;
+	overflow-wrap: anywhere;
+}
+
+.country {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+}
+
+.location {
+	color: var(--text-secondary);
+}
+
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.settings {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+}
+
+.settings > * {
+	flex: 1 1 14rem;
+	min-width: 0;
+}
+
+.option {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.error {
+	flex-basis: 100%;
+	margin: 0;
+	color: var(--status-danger);
+	font-size: 0.8125rem;
+}

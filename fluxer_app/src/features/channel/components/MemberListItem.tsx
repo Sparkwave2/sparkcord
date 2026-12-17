@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {NameFlag} from '@app/features/profile_place/ProfilePlace';
 import {getStatusTypeLabel} from '@app/features/app/constants/AppConstants';
 import Authentication from '@app/features/auth/state/Authentication';
 import {UserTag} from '@app/features/channel/components/ChannelUserTag';
@@ -248,6 +249,7 @@ export const MemberListItem: React.FC<MemberListItemProps> = observer((props) =>
 										</Tooltip>
 									</div>
 								)}
+								{!user.bot && <NameFlag userId={user.id} />}
 								{!user.bot && <PlatformIcons userId={user.id} />}
 								{user.bot && (
 									<UserTag

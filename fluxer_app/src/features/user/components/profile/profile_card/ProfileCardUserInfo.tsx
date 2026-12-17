@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {ProfilePlace} from '@app/features/profile_place/ProfilePlace';
 import {PlatformIcons} from '@app/features/platform_icons/PlatformIcons';
 import {UserTag} from '@app/features/channel/components/ChannelUserTag';
 import {type NameStyle, StyledName} from '@app/features/role_style/RoleNameStyle';
@@ -142,6 +143,7 @@ export const ProfileCardUserInfo: React.FC<ProfileCardUserInfoProps> = observer(
 						{pronouns}
 					</div>
 				)}
+				{!isWebhook && !user.bot && <ProfilePlace userId={user.id} />}
 			</div>
 		);
 	},
