@@ -70,6 +70,7 @@ export interface DiscordEmbed {
 	footer?: {text: string};
 	image?: {url: string};
 	thumbnail?: {url: string};
+	video?: {url: string};
 	author?: {name: string; url?: string};
 	fields?: Array<{name: string; value: string; inline?: boolean}>;
 }

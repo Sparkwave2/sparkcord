@@ -54,18 +54,23 @@ const fromDiscord = (message: Partial<DiscordMessage>, hasReply = false) =>
 const fromSparkcord = (message: Partial<SparkcordMessage>, replyLink: string | null = null) =>
 	sparkcordToDiscord(
 		{id: '2', channel_id: '900', author: {id: '3', username: 'kai'}, ...message},
-		{guild, replyLink, linkedChannel: (id) => (id === '900' ? '20' : null)},
+		{guild, replyLink, linkedChannel: (id) => (id === '900' ? '20' : null), media: 'https://m'},
 	);
 
 describe('discordToSparkcord', () => {
 	it('writes out mentions and emojis, and points at linked channels', () => {
 		expect(fromDiscord({content: 'hi <@50> <@!404> <@&7> <#20> <#21> <:cat:5>'})).toBe(
-			'hi @Ana Banana @unknown-user @mods <#900> #mods :cat:',
+			'hi @Ana Banana @unknown-user @mods <#900> #mods <:cat:5>',
 		);
 	});
 
-	it('shows a lone custom emoji as a picture', () => {
-		expect(fromDiscord({content: '<a:cat:5>'})).toBe('https://cdn.discordapp.com/emojis/5.gif?size=96');
+	it('keeps custom emojis, which Sparkcord shows in linked channels', () => {
+		expect(fromDiscord({content: '<a:cat:5>'})).toBe('<a:cat:5>');
+	});
+
+	it('shows the GIF itself instead of its page', () => {
+		const embeds = [{type: 'gifv', url: 'https://klipy.com/gifs/cat', video: {url: 'https://static.klipy.com/cat.mp4'}}];
+		expect(fromDiscord({content: 'https://klipy.com/gifs/cat', embeds})).toBe('https://static.klipy.com/cat.mp4');
 	});
 
 	it('quotes a reply only when it can not be a real one', () => {
@@ -89,7 +94,20 @@ describe('sparkcordToDiscord', () => {
 	});
 
 	it('uses the emoji with the same name, and linked channels', () => {
-		expect(fromSparkcord({content: '<:wave:1> :wave: <:other:2> <#900>'}).content).toBe('<a:wave:300> <a:wave:300> :other: <#20>');
+		expect(fromSparkcord({content: '<:wave:1> :wave: <:other:2> <#900> 12:30:45'}).content).toBe(
+			'<a:wave:300> <a:wave:300> :other: <#20> 12:30:45\nhttps://m/emojis/2.webp?size=96',
+		);
+	});
+
+	it('quotes forwarded messages', () => {
+		const message_snapshots = [{content: 'look\nhere', attachments: [{url: 'https://f/x.png'}]}];
+		expect(fromSparkcord({message_snapshots}).content).toBe('> *Forwarded*\n> look\n> here\n> https://f/x.png');
+	});
+
+	it('sends stickers as pictures', () => {
+		expect(fromSparkcord({stickers: [{id: '9', name: 'hi', animated: true}]}).content).toBe(
+			'https://m/stickers/9.webp?size=160&animated=true',
+		);
 	});
 
 	it('links the message that is replied to', () => {

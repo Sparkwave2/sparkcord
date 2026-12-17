@@ -8,12 +8,18 @@ import React from 'react';
 interface UserTagProps extends React.ComponentPropsWithoutRef<'span'> {
 	className?: string;
 	system?: boolean;
-	variant?: 'bot' | 'system' | 'community' | 'op';
+	variant?: 'bot' | 'app' | 'system' | 'community' | 'op';
 	size?: 'sm' | 'lg';
 }
 
-function renderTagLabel(variant: 'bot' | 'system' | 'community' | 'op') {
+function renderTagLabel(variant: 'bot' | 'app' | 'system' | 'community' | 'op') {
 	switch (variant) {
+		case 'app':
+			return (
+				<Trans comment="Tag next to bots on Discord, in channels linked to a Discord server. Discord calls them apps. Keep it one short word.">
+					App
+				</Trans>
+			);
 		case 'op':
 			return (
 				<Trans comment="Tag next to the author of a forum post on their own messages in that post. Short for original poster, keep it to two or three letters.">

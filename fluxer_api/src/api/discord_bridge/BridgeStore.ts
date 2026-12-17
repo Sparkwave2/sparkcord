@@ -114,6 +114,19 @@ export async function saveMirror(params: {
 	await pipeline.exec();
 }
 
+/** Messages that one of Discord's bots wrote. Kept for good: bots are shown as bots. */
+const botKey = (messageId: string) => `sparkcord:bridge:b:${messageId}`;
+
+export async function markBotMessage(sparkcordId: string): Promise<void> {
+	await getKVClient().set(botKey(sparkcordId), '1');
+}
+
+export async function botMessages(sparkcordIds: Array<string>): Promise<Set<string>> {
+	if (sparkcordIds.length === 0) return new Set();
+	const values = await getKVClient().mget(...sparkcordIds.map(botKey));
+	return new Set(sparkcordIds.filter((_, index) => values[index] != null));
+}
+
 export async function deleteMirror(channelId: string, discordIds: Array<string>, sparkcordId: string): Promise<void> {
 	await getKVClient().del(sparkcordKey(sparkcordId), ...discordIds.map((id) => discordKey(channelId, id)));
 }

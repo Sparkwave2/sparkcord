@@ -21,6 +21,7 @@ import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {ForumChannelView} from '@app/features/forum/components/ForumChannelView';
 import GuildMatureContentAgree, {MatureContentGateReason} from '@app/features/guild/state/GuildMatureContentAgree';
 import Guilds from '@app/features/guild/state/Guilds';
+import DiscordBridge from '@app/features/discord_bridge/DiscordBridge';
 import GuildVerification from '@app/features/guild/state/GuildVerification';
 import {useMemberListVisible} from '@app/features/member/hooks/useMemberListVisible';
 import * as NavigationCommands from '@app/features/navigation/commands/NavigationCommands';
@@ -289,6 +290,10 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 		}
 		handleOpenVoiceCallFromTextChat();
 	}, [handleOpenVoiceCallFromTextChat, handleOpenVoiceTextChat, isVoiceTextCallExpanded]);
+	// Sparkcord: which channels are linked to Discord, for the tags on copied messages.
+	useEffect(() => {
+		if (guild?.id) void DiscordBridge.loadLinks(guild.id);
+	}, [guild?.id, channelId]);
 	useEffect(() => {
 		if (!isVoiceChannel) return;
 		return ComponentBus.subscribe('COMPACT_VOICE_CALL_EXPANSION_TOGGLE', (payload?: unknown) => {

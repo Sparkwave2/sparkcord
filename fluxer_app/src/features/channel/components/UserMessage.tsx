@@ -30,6 +30,7 @@ import * as MessageCommands from '@app/features/messaging/commands/MessageComman
 import {SafeMarkdown} from '@app/features/messaging/components/markdown';
 import {parse} from '@app/features/messaging/components/markdown/renderers';
 import {MarkdownContext} from '@app/features/messaging/components/markdown/renderers/RendererTypes';
+import DiscordBridge from '@app/features/discord_bridge/DiscordBridge';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import MessageEdit from '@app/features/messaging/state/MessageEdit';
 import {hasStyleableMessageText} from '@app/features/messaging/utils/FailedMessageDisplayUtils';
@@ -546,7 +547,13 @@ export const UserMessage = observer(() => {
 						<UserTag
 							className={styles.userTagOffset}
 							system={author.system}
-							variant={message.isCrosspostCopy ? 'community' : undefined}
+							variant={
+								message.isCrosspostCopy
+									? 'community'
+									: DiscordBridge.isDiscordAppCopy(message, Boolean(author.bot))
+										? 'app'
+										: undefined
+							}
 							data-flx="channel.user-message.user-tag-offset--2"
 						/>
 					)}

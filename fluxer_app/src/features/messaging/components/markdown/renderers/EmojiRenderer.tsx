@@ -11,6 +11,8 @@ import {ExpressionInfoPopout} from '@app/features/expressions/components/Express
 import {EXPRESSION_TOOLTIP_DELAY_MS} from '@app/features/expressions/utils/ExpressionPreviewConstants';
 import {isKeyboardActivationKey} from '@app/features/input/utils/KeyboardUtils';
 import type {RendererProps} from '@app/features/messaging/components/markdown/renderers/RendererTypes';
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import DiscordBridge from '@app/features/discord_bridge/DiscordBridge';
 import Messages from '@app/features/messaging/state/MessagingMessages';
 import {getEmojiRenderData, getEmojiRenderUrl} from '@app/features/messaging/utils/markdown/EmojiDetector';
 import {EmojiKind} from '@app/features/messaging/utils/markdown/parser/Enums';
@@ -62,7 +64,7 @@ export const EmojiRenderer = observer(function EmojiRenderer({
 	});
 	const animated = isAnimatable && shouldAnimate;
 	const className = clsx('emoji', shouldJumboEmojis && 'jumboable');
-	const emojiUrl = useMemo(
+	const ownEmojiUrl = useMemo(
 		() =>
 			getEmojiRenderUrl({
 				id: emojiData.id,
@@ -73,7 +75,7 @@ export const EmojiRenderer = observer(function EmojiRenderer({
 			}),
 		[emojiData.id, emojiData.surrogateUrl, emojiData.isAnimatable, animated, shouldJumboEmojis],
 	);
-	const previewUrl = useMemo(
+	const ownPreviewUrl = useMemo(
 		() =>
 			getEmojiRenderUrl({
 				id: emojiData.id,
@@ -84,6 +86,18 @@ export const EmojiRenderer = observer(function EmojiRenderer({
 			}),
 		[emojiData.id, emojiData.surrogateUrl, emojiData.isAnimatable, animated],
 	);
+	// Sparkcord: emojis in messages copied from Discord are Discord's, shown through this server.
+	const message = messageId && channelId ? Messages.getMessage(channelId, messageId) : null;
+	const discordEmojiUrl =
+		node.kind.kind === EmojiKind.Custom &&
+		!emojiData.emoji &&
+		message?.webhookId &&
+		message.guildId &&
+		DiscordBridge.linkedChannel(message.guildId, message.channelId)
+			? `${RuntimeConfig.apiEndpoint}/v${RuntimeConfig.apiCodeVersion}/sparkcord/discord-emojis/${node.kind.id}${node.kind.animated ? '.gif' : ''}`
+			: null;
+	const emojiUrl = discordEmojiUrl ?? ownEmojiUrl;
+	const previewUrl = discordEmojiUrl ?? ownPreviewUrl;
 	const isCustomEmoji = node.kind.kind === EmojiKind.Custom;
 	const standardEmojiSurrogate = node.kind.kind === EmojiKind.Standard ? node.kind.raw : undefined;
 	const emojiRecord: FlatEmoji | null = isCustomEmoji ? (emojiData.emoji ?? null) : null;

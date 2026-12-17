@@ -29,8 +29,9 @@ export interface SparkcordMessage {
 	mentions?: ReadonlyArray<{id: string; username: string; global_name?: string | null}>;
 	mention_channels?: ReadonlyArray<{id: string; name: string}>;
 	attachments?: ReadonlyArray<{id: string; filename: string; size: number; url?: string | null}>;
-	stickers?: ReadonlyArray<{name: string}> | null;
+	stickers?: ReadonlyArray<{id?: string; name: string; animated?: boolean}> | null;
 	referenced_message?: SparkcordMessage | null;
+	message_snapshots?: ReadonlyArray<{content?: string | null; attachments?: ReadonlyArray<{url?: string | null}> | null}> | null;
 }
 
 export const contentHash = (content: string) => createHash('sha1').update(content).digest('base64url').slice(0, 12);
@@ -94,8 +95,22 @@ function discordText(text: string, message: DiscordMessage, {guild, linkedChanne
 		.replace(/<#(\d{1,20})>/g, (_, id: string) => {
 			const linked = linkedChannel(id);
 			return linked ? `<#${linked}>` : `#${guild?.channels.get(id)?.name ?? 'unknown-channel'}`;
-		})
-		.replace(CUSTOM_EMOJI, (_, _animated, name: string) => `:${name}:`);
+		});
+	// Emojis stay as they are: Sparkcord shows Discord's emojis in linked channels.
+}
+
+/**
+ * GIFs picked on Discord are links to the GIF's page (Klipy, Tenor), which Discord shows as
+ * the GIF. Its preview says where the GIF itself is: that link is what Sparkcord can show.
+ */
+export function gifLinks(content: string, embeds: ReadonlyArray<DiscordEmbed>): string {
+	let text = content;
+	for (const embed of embeds) {
+		if (embed.type !== 'gifv' || !embed.url) continue;
+		const gif = embed.video?.url ?? embed.image?.url ?? embed.thumbnail?.url;
+		if (gif && /^https:\/\//.test(gif)) text = text.replaceAll(embed.url, gif);
+	}
+	return text;
 }
 
 export function discordToSparkcord(message: DiscordMessage, context: DiscordContext): string {
@@ -105,10 +120,7 @@ export function discordToSparkcord(message: DiscordMessage, context: DiscordCont
 		parts.push(quoteLine(discordUserName(reply.author), discordText(reply.content ?? '', reply, context)));
 	}
 	const content = message.content ?? '';
-	// A custom emoji on its own is shown as its picture, as Discord shows it big.
-	const lone = content.trim().match(/^<(a?):\w{1,32}:(\d{1,20})>$/);
-	if (lone) parts.push(`${CDN}/emojis/${lone[2]}.${lone[1] ? 'gif' : 'png'}?size=96`);
-	else if (content) parts.push(discordText(content, message, context));
+	if (content) parts.push(discordText(gifLinks(content, message.embeds ?? []), message, context));
 	for (const snapshot of message.message_snapshots ?? []) {
 		const forwarded = discordText(snapshot.message.content ?? '', snapshot.message, context);
 		const files = (snapshot.message.attachments ?? []).map((file) => file.url);
@@ -155,6 +167,8 @@ export interface SparkcordContext {
 	/** The Discord channel a Sparkcord channel is linked to, on the same server. */
 	linkedChannel: (channelId: string) => string | null;
 	replyLink: string | null;
+	/** Where this server's emoji and sticker pictures are, for Discord to show. */
+	media?: string;
 }
 
 export function sparkcordUserName(user: {username: string; global_name?: string | null}, nick?: string | null): string {
@@ -184,8 +198,10 @@ function findMember(guild: DiscordGuild, name: string): DiscordMember | null {
 
 export function sparkcordToDiscord(
 	message: SparkcordMessage,
-	{guild, linkedChannel, replyLink}: SparkcordContext,
+	{guild, linkedChannel, replyLink, media}: SparkcordContext,
 ): {content: string; mentionedUsers: Array<string>} {
+	// Emojis Discord doesn't have, shown below the text as pictures (a webhook can't put them inline).
+	const pictures = new Set<string>();
 	const names = new Map((message.mentions ?? []).map((user) => [user.id, sparkcordUserName(user)]));
 	const channels = new Map((message.mention_channels ?? []).map((channel) => [channel.id, channel.name]));
 	const emojis = new Map((guild?.emojis ?? []).map((emoji) => [emoji.name, emoji]));
@@ -207,11 +223,17 @@ export function sparkcordToDiscord(
 					const linked = linkedChannel(id);
 					return linked ? `<#${linked}>` : `#${channels.get(id) ?? 'channel'}`;
 				})
-				.replace(CUSTOM_EMOJI, ':$2:')
-				// Also when typed by hand: people here see Discord's emojis as :name:.
-				.replace(/:(\w{2,32}):/g, (_, name: string) => {
+				.replace(CUSTOM_EMOJI, (_, animated: string, name: string, id: string) => {
 					const emoji = emojis.get(name);
-					return emoji ? `<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>` : `:${name}:`;
+					if (emoji) return `<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>`;
+					if (media && pictures.size < 4) pictures.add(`${media}/emojis/${id}.webp?size=96${animated ? '&animated=true' : ''}`);
+					return `:${name}:`;
+				})
+				// Also when typed by hand: people here see Discord's emojis as :name:.
+				.replace(/(?<![<\w]):(\w{2,32}):(?!\d)/g, (whole: string, name: string) => {
+					const emoji = emojis.get(name);
+					if (!emoji) return whole;
+					return `<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>`;
 				})
 				// Names of people on Discord become real mentions there.
 				.replace(/(^|[\s(])@([\w.]{2,32})/g, (whole, before: string, name: string) => {
@@ -222,7 +244,21 @@ export function sparkcordToDiscord(
 				}),
 		);
 	}
-	for (const sticker of message.stickers ?? []) parts.push(`*Sticker: ${sticker.name}*`);
+	for (const snapshot of message.message_snapshots ?? []) {
+		const text = (snapshot.content ?? '').replace(CUSTOM_EMOJI, ':$2:').replace(/<(?:@[!&]?|#)\d{1,20}>/g, '@…');
+		const files = (snapshot.attachments ?? []).flatMap((file) => (file.url ? [file.url] : []));
+		const quoted = [text, ...files].filter(Boolean).join('\n').replaceAll('\n', '\n> ');
+		parts.push(`> *Forwarded*\n> ${quoted}`);
+	}
+	// Stickers and emojis as picture links, which Discord shows as pictures.
+	for (const sticker of message.stickers ?? []) {
+		parts.push(
+			sticker.id && media
+				? `${media}/stickers/${sticker.id}.webp?size=160${sticker.animated ? '&animated=true' : ''}`
+				: `*Sticker: ${sticker.name}*`,
+		);
+	}
+	parts.push(...pictures);
 	return {content: parts.join('\n').trim(), mentionedUsers: [...mentionedUsers]};
 }
 

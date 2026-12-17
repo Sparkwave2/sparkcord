@@ -7,6 +7,7 @@
 import {Readable} from 'node:stream';
 import {
 	createChannelID,
+	createEmojiID,
 	createGuildID,
 	createMessageID,
 	createUserID,
@@ -39,6 +40,8 @@ import {
 	mirrorOfSparkcord,
 	saveConfig,
 	saveMirror,
+	botMessages,
+	markBotMessage,
 } from '@app/api/discord_bridge/BridgeStore';
 import {setBridgeListener} from '@app/api/discord_bridge/BridgeTap';
 import {DiscordApiError, DiscordConnection, discordRequest} from '@app/api/discord_bridge/DiscordConnection';
@@ -103,7 +106,10 @@ class DiscordBridge {
 				throw new Error('The Discord bridge does not use threads');
 			},
 		);
-		setBridgeListener((guildId, event, data) => this.handleSparkcord(guildId, event, data));
+		setBridgeListener(
+			(guildId, event, data) => this.handleSparkcord(guildId, event, data),
+			(messages) => this.markAuthors(messages),
+		);
 		for (const config of await loadConfigs()) this.activate(config);
 		Logger.info({communities: this.configs.size}, '[bridge] Discord bridge started');
 	}
@@ -302,6 +308,33 @@ class DiscordBridge {
 		};
 	}
 
+	/** Bridge webhook ids, and the ones sending a bot's message right now. */
+	private readonly sendingAsBot = new Set<string>();
+
+	private isBridgeWebhook(id: unknown): id is string {
+		if (typeof id !== 'string') return false;
+		for (const active of this.bySparkcord.values()) if (active.link.webhookId === id) return true;
+		return false;
+	}
+
+	/** Copies of what people wrote on Discord aren't shown as bots; Discord's bots stay bots. */
+	private async markAuthors<T>(messages: Array<T>): Promise<Array<T>> {
+		type Shape = {id?: string; webhook_id?: string; author?: {bot?: boolean}; referenced_message?: Shape | null};
+		const copies = (messages as Array<Shape>).flatMap((message) => [message, message?.referenced_message ?? null]);
+		const ids = copies.filter((copy) => copy?.id && this.isBridgeWebhook(copy.webhook_id)).map((copy) => copy!.id!);
+		if (ids.length === 0) return messages;
+		const bots = await botMessages(ids);
+		const fix = (copy: Shape | null | undefined): Shape | null | undefined => {
+			if (!copy?.id || !copy.author || !this.isBridgeWebhook(copy.webhook_id)) return copy;
+			const bot = bots.has(copy.id) || this.sendingAsBot.has(copy.webhook_id!);
+			return {...copy, author: {...copy.author, bot: bot || undefined}};
+		};
+		return (messages as Array<Shape>).map((message) => {
+			const fixed = fix(message);
+			return (fixed?.referenced_message ? {...fixed, referenced_message: fix(fixed.referenced_message)} : fixed) as T;
+		});
+	}
+
 	private async copyToSparkcord(active: ActiveLink, message: DiscordMessage): Promise<void> {
 		const {link} = active;
 		const {content: text, embeds, replyTo} = await this.convertFromDiscord(active, message);
@@ -323,6 +356,9 @@ class DiscordBridge {
 			});
 		};
 		let sent: {id: bigint};
+		// Messages of a link go out one at a time, so this covers just this one.
+		const isBot = Boolean(message.author?.bot);
+		if (isBot) this.sendingAsBot.add(link.webhookId);
 		try {
 			sent = await send(
 				{
@@ -339,7 +375,10 @@ class DiscordBridge {
 			// An embed or file Sparkcord doesn't take, or the message replied to is gone here.
 			Logger.warn({error, channelId: link.channelId}, '[bridge] sending a message again as plain text');
 			sent = await send({content: plain}, []);
+		} finally {
+			this.sendingAsBot.delete(link.webhookId);
 		}
+		if (isBot) await markBotMessage(sent.id.toString());
 		await saveMirror({
 			channelId: link.channelId,
 			from: 'discord',
@@ -453,6 +492,10 @@ class DiscordBridge {
 			case 'MESSAGE_DELETE':
 				this.enqueue(active, () => this.deleteOnDiscord(link, data.id));
 				return;
+			case 'MESSAGE_REACTION_ADD':
+			case 'MESSAGE_REACTION_REMOVE':
+				this.enqueue(active, () => this.reactOnDiscord(active, data, event === 'MESSAGE_REACTION_ADD'));
+				return;
 			case 'MESSAGE_DELETE_BULK':
 				this.enqueue(active, async () => {
 					for (const id of data.ids ?? []) await this.deleteOnDiscord(link, id);
@@ -461,6 +504,43 @@ class DiscordBridge {
 			case 'CHANNEL_DELETE':
 				this.unlinkDeleted(guildId.toString(), link.channelId);
 		}
+	}
+
+	/**
+	 * The bot puts a reaction made here on the Discord copy, and takes it away once nobody here
+	 * has it. Discord counts the bot once, however many people here reacted.
+	 */
+	private async reactOnDiscord(
+		active: ActiveLink,
+		data: {message_id: string; emoji?: {id?: string | null; name?: string | null}},
+		add: boolean,
+	): Promise<void> {
+		const {config, link} = active;
+		const mirror = await mirrorOfSparkcord(data.message_id);
+		const target = mirror?.ids.at(-1);
+		const emoji = data.emoji;
+		if (!target || !emoji?.name) return;
+		let code: string | null = emoji.name;
+		if (emoji.id) {
+			const same = this.discordGuild(active)?.emojis.find((other) => other.name === emoji.name);
+			code = same ? `${same.name}:${same.id}` : null;
+		}
+		if (!code) return;
+		if (!add) {
+			const left = await getWorkerDependencies().channelRepository.messageInteractions.countReactionUsers(
+				createChannelID(BigInt(link.channelId)),
+				createMessageID(BigInt(data.message_id)),
+				emoji.id ? {id: createEmojiID(BigInt(emoji.id))} : {name: emoji.name},
+			);
+			if (left) return;
+		}
+		await discordRequest(
+			add ? 'PUT' : 'DELETE',
+			`/channels/${link.discordChannelId}/messages/${target}/reactions/${encodeURIComponent(code)}/@me`,
+			{token: config.token},
+		).catch((error) => {
+			if (!(error instanceof DiscordApiError) || error.status !== 404) throw error;
+		});
 	}
 
 	private async convertFromSparkcord(active: ActiveLink, message: SparkcordMessage) {
@@ -475,6 +555,7 @@ class DiscordBridge {
 			replyLink: mirror
 				? `https://discord.com/channels/${link.discordGuildId}/${link.discordChannelId}/${mirror.ids[0]}`
 				: null,
+				media: Config.endpoints.media,
 		});
 	}
 

@@ -39,6 +39,7 @@ export interface DiscordPerson {
 	status: string;
 	activity: string | null;
 	bot: boolean;
+	roles: Array<{name: string; color: number}>;
 }
 
 export interface DiscordPeople {
@@ -61,6 +62,12 @@ class DiscordBridge {
 
 	constructor() {
 		makeAutoObservable<this, 'loadedAt'>(this, {loadedAt: false}, {autoBind: true});
+	}
+
+	/** A copy of something one of Discord's bots (Discord calls them apps) wrote. */
+	isDiscordAppCopy(message: {guildId?: string; channelId: string; webhookId?: string}, isBot: boolean): boolean {
+		if (!isBot || !message.webhookId || !message.guildId) return false;
+		return this.linkedChannel(message.guildId, message.channelId) !== null;
 	}
 
 	linkedChannel(guildId: string, channelId: string): LinkedChannel | null {

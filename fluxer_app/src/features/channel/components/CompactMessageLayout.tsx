@@ -11,6 +11,7 @@ import {RoleIcon} from '@app/features/guild/components/RoleIcon';
 import type {Guild} from '@app/features/guild/models/Guild';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
 import type {GuildMember} from '@app/features/member/models/GuildMember';
+import DiscordBridge from '@app/features/discord_bridge/DiscordBridge';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {compactMessagePrefixProps} from '@app/features/theme/layout/MessageLayoutAttributes';
 import {getRemScaleForDocument} from '@app/features/theme/layout/RemFromPx';
@@ -186,7 +187,13 @@ export function CompactAuthorPrefix({
 				<UserTag
 					className={styles.userTagCompact}
 					system={author.system}
-					variant={message.isCrosspostCopy ? 'community' : undefined}
+					variant={
+								message.isCrosspostCopy
+									? 'community'
+									: DiscordBridge.isDiscordAppCopy(message, Boolean(author.bot))
+										? 'app'
+										: undefined
+							}
 					data-flx="channel.compact-message-layout.compact-author-prefix.user-tag-compact"
 				/>
 			)}

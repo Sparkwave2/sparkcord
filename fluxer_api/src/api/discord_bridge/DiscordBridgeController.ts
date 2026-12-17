@@ -27,8 +27,8 @@ const WEBHOOK_NAME = 'Sparkcord bridge';
 const MAX_LINKS = 100;
 /** People shown in the list of a linked channel. */
 const MAX_PEOPLE = 1000;
-/** View, send, embed links, attach files, read history, use emojis, manage webhooks. */
-const BOT_PERMISSIONS = [10n, 11n, 14n, 15n, 16n, 18n, 29n].reduce((sum, bit) => sum | (1n << bit), 0n);
+/** Add reactions, view, send, embed links, attach files, read history, use emojis, manage webhooks. */
+const BOT_PERMISSIONS = [6n, 10n, 11n, 14n, 15n, 16n, 18n, 29n].reduce((sum, bit) => sum | (1n << bit), 0n);
 
 const security: Array<'bearerToken' | 'sessionToken'> = ['bearerToken', 'sessionToken'];
 const tags = ['Sparkcord'];
@@ -89,6 +89,7 @@ const PeopleResponse = z.object({
 					status: z.string(),
 					activity: z.string().nullable(),
 					bot: z.boolean(),
+					roles: z.array(z.object({name: z.string(), color: z.number().int()})),
 				}),
 			),
 		}),
@@ -203,10 +204,13 @@ function describePeople(guild: DiscordGuild, channelId: string): z.infer<typeof 
 					count: group.members.length,
 					people: shown.map(({member, name}) => {
 						const presence = guild.presences.get(member.user.id);
-						const colored = [...member.roles]
+						const roles = [...member.roles]
 							.sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999))
-							.map((roleId) => guild.roles.get(roleId)?.color ?? 0)
-							.find((color) => color !== 0);
+							.flatMap((roleId) => {
+								const role = guild.roles.get(roleId);
+								return role ? [{name: role.name, color: role.color ?? 0}] : [];
+							});
+						const colored = roles.map((role) => role.color).find((color) => color !== 0);
 						return {
 							id: member.user.id,
 							name,
@@ -216,6 +220,7 @@ function describePeople(guild: DiscordGuild, channelId: string): z.infer<typeof 
 							status: presence?.status ?? (knowsPresence ? 'offline' : 'unknown'),
 							activity: presence?.activity ?? null,
 							bot: member.user.bot === true,
+							roles,
 						};
 					}),
 				};
@@ -462,6 +467,30 @@ export function DiscordBridgeController(app: HonoApp) {
 			await requireManager(ctx, guildId);
 			await discordBridge.removeLink(guildId.toString(), channel_id.toString());
 			return ctx.json(describeBridge(guildId.toString()));
+		},
+	);
+
+	// Discord's emojis in linked channels, through this server's media proxy. Pictures load
+	// without signing in, so this needs none: it only ever points at Discord's emoji pictures.
+	app.get(
+		'/sparkcord/discord-emojis/:emoji',
+		RateLimitMiddleware(RateLimitConfigs.SPARKCORD_BRIDGE_READ),
+		Validator('param', z.object({emoji: z.string().regex(/^\d{1,20}(\.gif)?$/)})),
+		OpenAPI({
+			operationId: 'get_discord_emoji',
+			summary: 'Show an emoji from Discord',
+			responseSchema: null,
+			statusCode: 302,
+			security: [],
+			tags,
+			description: 'Sends the picture of a Discord emoji, for messages copied from Discord.',
+		}),
+		async (ctx) => {
+			const {emoji} = ctx.req.valid('param');
+			const [id, gif] = emoji.split('.');
+			const url = `https://cdn.discordapp.com/emojis/${id}.${gif ? 'gif' : 'webp'}?size=96&quality=lossless`;
+			ctx.header('Cache-Control', 'public, max-age=86400');
+			return ctx.redirect(getMediaService().getExternalMediaProxyURL(url), 302);
 		},
 	);
 

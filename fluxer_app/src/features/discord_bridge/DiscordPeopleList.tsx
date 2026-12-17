@@ -4,8 +4,10 @@
 // Discord channel, grouped like on Discord, with a switch to the community's own members.
 
 import {MemberListContainer} from '@app/features/channel/components/MemberListContainer';
+import {UserTag} from '@app/features/channel/components/ChannelUserTag';
 import DiscordBridge, {type DiscordPerson} from '@app/features/discord_bridge/DiscordBridge';
 import styles from '@app/features/discord_bridge/DiscordPeopleList.module.css';
+import {Popout} from '@app/features/ui/popover/PopoverPopout';
 import {OFFLINE_DESCRIPTOR, ONLINE_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {useLingui} from '@lingui/react/macro';
 import {DiscordLogoIcon} from '@phosphor-icons/react';
@@ -16,29 +18,72 @@ import {useEffect, useState} from 'react';
 
 const REFRESH_MS = 45_000;
 
-const Person = ({person}: {person: DiscordPerson}) => (
-	<li
-		className={clsx(styles.person, person.status === 'offline' && styles.personOffline)}
-		title={person.username === person.name ? undefined : person.username}
-	>
-		<span className={styles.avatar}>
-			<img src={person.avatar_url} alt="" width={32} height={32} loading="lazy" />
-			{person.status !== 'offline' && person.status !== 'unknown' && (
-				<span className={styles.status} data-status={person.status} />
-			)}
-		</span>
-		<span className={styles.text}>
-			<span className={styles.nameRow}>
-				<span
-					className={styles.name}
-					style={person.color ? {color: `#${person.color.toString(16).padStart(6, '0')}`} : undefined}
-				>
-					{person.name}
+const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
+
+/** A profile preview, for someone who is on Discord and not here. */
+const PersonCard = ({person, server}: {person: DiscordPerson; server: string}) => {
+	const {t} = useLingui();
+	const labels: Record<string, string> = {online: t`Online`, idle: t`Idle`, dnd: t`Do not disturb`, offline: t`Offline`};
+	const status = labels[person.status] ?? null;
+	return (
+		<div className={styles.card} role="dialog" aria-label={person.name}>
+			<div className={styles.cardTop}>
+				<span className={styles.cardAvatar}>
+					<img src={person.avatar_url} alt="" width={72} height={72} />
+					{status && person.status !== 'offline' && <span className={styles.status} data-status={person.status} />}
 				</span>
-				{person.bot && <span className={styles.botTag}>BOT</span>}
-			</span>
-			{person.activity && <span className={styles.activity}>{person.activity}</span>}
-		</span>
+			</div>
+			<div className={styles.cardBody}>
+				<div className={styles.nameRow}>
+					<strong className={styles.cardName}>{person.name}</strong>
+					{person.bot && <UserTag variant="app" className={styles.botTag} />}
+				</div>
+				<div className={styles.cardUsername}>{person.username}</div>
+				{status && <div className={styles.cardLine}>{status}</div>}
+				{person.activity && <div className={styles.cardLine}>{person.activity}</div>}
+				{person.roles.length > 0 && (
+					<ul className={styles.cardRoles} aria-label={t`Roles`}>
+						{person.roles.map((role) => (
+							<li key={role.name} className={styles.cardRole}>
+								<span className={styles.cardRoleDot} style={{background: role.color ? hex(role.color) : undefined}} />
+								{role.name}
+							</li>
+						))}
+					</ul>
+				)}
+				<div className={styles.cardSource}>
+					<DiscordLogoIcon size={14} weight="fill" /> {t`On Discord, in ${server}`}
+				</div>
+			</div>
+		</div>
+	);
+};
+
+const Person = ({person, server}: {person: DiscordPerson; server: string}) => (
+	<li>
+		<Popout position="left-start" offsetMainAxis={12} render={() => <PersonCard person={person} server={server} />}>
+			<button
+				type="button"
+				className={clsx(styles.person, person.status === 'offline' && styles.personOffline)}
+				title={person.username === person.name ? undefined : person.username}
+			>
+				<span className={styles.avatar}>
+					<img src={person.avatar_url} alt="" width={32} height={32} loading="lazy" />
+					{person.status !== 'offline' && person.status !== 'unknown' && (
+						<span className={styles.status} data-status={person.status} />
+					)}
+				</span>
+				<span className={styles.text}>
+					<span className={styles.nameRow}>
+						<span className={styles.name} style={person.color ? {color: hex(person.color)} : undefined}>
+							{person.name}
+						</span>
+						{person.bot && <UserTag variant="app" className={styles.botTag} />}
+					</span>
+					{person.activity && <span className={styles.activity}>{person.activity}</span>}
+				</span>
+			</button>
+		</Popout>
 	</li>
 );
 
@@ -98,7 +143,7 @@ export const DiscordPeopleSwitch = observer(function DiscordPeopleSwitch({
 							</h3>
 							<ul className={styles.list}>
 								{group.people.map((person) => (
-									<Person key={person.id} person={person} />
+									<Person key={person.id} person={person} server={people.server} />
 								))}
 							</ul>
 						</section>
