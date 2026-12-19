@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {ProfilePlace} from '@app/features/profile_place/ProfilePlace';
 import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import styles from '@app/features/app/components/pages/YouPage.module.css';
 import {CustomStatusDisplay} from '@app/features/app/components/shared/custom_status_display/CustomStatusDisplay';
@@ -153,6 +154,7 @@ export const YouPage = observer(({onAvatarClick}: YouPageProps) => {
 											/>
 										</div>
 									</div>
+									<ProfilePlace userId={user.id} />
 									{hasCustomStatus && (
 										<div className={styles.customStatusRow} data-flx="app.you-page.custom-status-row">
 											<CustomStatusDisplay

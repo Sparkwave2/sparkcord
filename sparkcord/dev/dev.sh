@@ -179,7 +179,7 @@ cmd_watch() {
 	trap 'rm -f "$SERVER_DIR/.watching"; echo; echo "Restoring the built-in web app..."; compose up -d fluxer' EXIT
 	echo "Watching fluxer_app. The first build takes ~1.5 min; then refresh http://localhost:$PORT after each rebuild."
 	cd "$REPO_DIR/fluxer_app"
-	# The proxy reads index.html once at startup, so restart it after every rebuild.
+	# The server ("rust" service) reads index.html once at startup, so restart it after every rebuild.
 	BUILD_VERSION="sparkcord-watch-$(date +%s)" npx --no-install rspack build --mode production --watch -c "$DEV_DIR/rspack.watch.mjs" 2>&1 |
 		while IFS= read -r line; do
 			case "$line" in
@@ -193,7 +193,7 @@ cmd_watch() {
 						touch "$SERVER_DIR/.watching"
 						compose up -d --wait fluxer </dev/null >/dev/null 2>&1 && echo ">> Ready: refresh http://localhost:$PORT"
 					else
-						compose exec -T fluxer fluxerd ctl restart app-proxy </dev/null >/dev/null 2>&1 && echo ">> Ready: refresh http://localhost:$PORT"
+						compose exec -T fluxer fluxerd ctl restart rust </dev/null >/dev/null 2>&1 && echo ">> Ready: refresh http://localhost:$PORT"
 					fi
 					;;
 				*) echo "$line" ;;

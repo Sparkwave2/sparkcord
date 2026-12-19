@@ -7240,6 +7240,7 @@ msgstr "দূরে"
 
 #. Accessible label of the back button on the Plutonium page in the mobile layout.
 #. Button in the Operator Pass checkout dialog that goes back to the previous step.
+#: src/features/app/components/layout/MobileBackButton.tsx
 #: src/features/auth/flow/IpAuthorizationScreen.tsx
 #: src/features/connection/components/modals/AddConnectionModal.tsx
 #: src/features/guild/components/modals/add_guild_modal/GuildCreateForm.tsx
@@ -32729,6 +32730,7 @@ msgid "Radio"
 msgstr ""
 
 #: src/features/radio/RadioButton.tsx
+#: src/features/voice/components/bottomsheets/VoiceSettingsBottomSheets.tsx
 msgid "Radio and watch together"
 msgstr ""
 
@@ -39426,6 +39428,7 @@ msgstr "সাউন্ডের ভলিউম"
 #: src/features/user/components/modals/tabs/SoundboardTab.tsx
 #: src/features/user/components/settings_utils/section_registry/GeneralSettingsSections.ts
 #: src/features/user/components/settings_utils/SettingsConstants.tsx
+#: src/features/voice/components/bottomsheets/VoiceSettingsBottomSheets.tsx
 msgid "Soundboard"
 msgstr ""
 

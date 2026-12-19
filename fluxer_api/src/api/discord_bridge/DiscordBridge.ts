@@ -43,7 +43,7 @@ import {
 	botMessages,
 	markBotMessage,
 } from '@app/api/discord_bridge/BridgeStore';
-import {setBridgeListener} from '@app/api/discord_bridge/BridgeTap';
+import {setBridgeListener, setBridgeWebhooks} from '@app/api/discord_bridge/BridgeTap';
 import {DiscordApiError, DiscordConnection, discordRequest} from '@app/api/discord_bridge/DiscordConnection';
 import type {DiscordAttachment, DiscordGuild, DiscordMessage} from '@app/api/discord_bridge/DiscordTypes';
 import {Logger} from '@app/api/Logger';
@@ -106,6 +106,7 @@ class DiscordBridge {
 				throw new Error('The Discord bridge does not use threads');
 			},
 		);
+		setBridgeWebhooks((id) => this.isBridgeWebhook(id));
 		setBridgeListener(
 			(guildId, event, data) => this.handleSparkcord(guildId, event, data),
 			(messages) => this.markAuthors(messages),
@@ -116,6 +117,7 @@ class DiscordBridge {
 
 	stop(): void {
 		setBridgeListener(null);
+		setBridgeWebhooks(() => false);
 		for (const connection of this.connections.values()) connection.stop();
 		this.connections.clear();
 	}

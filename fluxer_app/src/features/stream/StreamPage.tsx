@@ -3,6 +3,7 @@
 // Sparkcord's Stream of Consciousness, the chat page: like any channel, minus history and
 // member list. Names are in each person's group chat colour and name font.
 
+import {MobileBackButton} from '@app/features/app/components/layout/MobileBackButton';
 import {PreloadableUserPopout} from '@app/features/channel/components/PreloadableUserPopout';
 import {ExpressionPickerPopout} from '@app/features/expressions/components/popouts/ExpressionPickerPopout';
 import {useGroupNameColor} from '@app/features/group_name_color/GroupNameColor';
@@ -179,6 +180,7 @@ const StreamPage = observer(function StreamPage() {
 	return (
 		<main className={styles.page} aria-label={name}>
 			<header className={styles.pageHeader}>
+				<MobileBackButton />
 				<WavesIcon size={22} weight="bold" className={styles.headerIcon} />
 				<h1 className={styles.title}>{name}</h1>
 				<span className={styles.topic}>{t`Everyone on this server, right now. Nothing here is saved.`}</span>

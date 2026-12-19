@@ -21,10 +21,20 @@ const WATCHED = new Set([
 
 let listener: Listener | null = null;
 let rewriter: Rewriter | null = null;
+let ownsWebhook: (webhookId: string) => boolean = () => false;
 
 export function setBridgeListener(next: Listener | null, nextRewriter: Rewriter | null = null): void {
 	listener = next;
 	rewriter = nextRewriter;
+}
+
+export function setBridgeWebhooks(check: (webhookId: string) => boolean): void {
+	ownsWebhook = check;
+}
+
+/** Messages copied from Discord keep Discord's emojis, which this server doesn't know. */
+export function isBridgeWebhook(webhookId: bigint): boolean {
+	return ownsWebhook(webhookId.toString());
 }
 
 export function tapGuildDispatch(guildId: GuildID, event: string, data: unknown): void {

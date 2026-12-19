@@ -12,6 +12,16 @@
 	overflow: hidden;
 }
 
+/* On phones it opens as a bottom sheet, which has its own frame. */
+:global(.mobile-layout) .popout {
+	width: 100%;
+	max-height: none;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+}
+
 .header {
 	display: flex;
 	align-items: baseline;

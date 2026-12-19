@@ -4,6 +4,7 @@
 // mood, feed it treats, catch mice), hire helpers on the right, and use the tabs in the
 // middle for upgrades, cats, the garden, daily goals, trophies, Nine Lives and rankings.
 
+import {MobileBackButton} from '@app/features/app/components/layout/MobileBackButton';
 import Authentication from '@app/features/auth/state/Authentication';
 import {type CatExpression, CafeCat} from '@app/features/catnip_cafe/CafeCat';
 import {CatsTab} from '@app/features/catnip_cafe/CafeCatsTab';
@@ -243,6 +244,7 @@ export const CafePage = observer(function CafePage() {
 	if (Cafe.loadFailed) {
 		return (
 			<div className={styles.page}>
+				<MobileBackButton />
 				<p className={styles.empty}>{t`Couldn't open your café. Try again in a moment.`}</p>
 			</div>
 		);
@@ -250,6 +252,7 @@ export const CafePage = observer(function CafePage() {
 	if (!Cafe.loaded) {
 		return (
 			<div className={styles.page}>
+				<MobileBackButton />
 				<p className={styles.empty}>{t`Opening the café…`}</p>
 			</div>
 		);
@@ -290,6 +293,7 @@ export const CafePage = observer(function CafePage() {
 		<div className={styles.page}>
 			<div className={styles.stage} ref={stageRef}>
 				<div className={styles.stageTop}>
+					<MobileBackButton />
 					<button
 						type="button"
 						className={styles.soundButton}

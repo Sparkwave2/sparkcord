@@ -230,7 +230,14 @@ const FROSTED_PANELS = [
  * Cards that float over the chat (user and tupper popouts). They sit on top of busy
  * content, so they get a much stronger blur and a more solid tint than the panels.
  */
-const FLOATING_CARDS = ['ProfileCardLayout.module__profileCard', 'TupperCard.module__card'];
+const FLOATING_CARDS = [
+	'ProfileCardLayout.module__profileCard',
+	'TupperCard.module__card',
+	'DiscordPeopleList.module__card',
+	'RadioPopout.module__popout',
+	'SoundboardPopout.module__popout',
+	'UpdateNotice.module__card',
+];
 
 /**
  * Settings screens (user and community settings): one tinted, heavily blurred layer.
@@ -312,6 +319,15 @@ html:root body {
 	background-position: center, center;
 	background-repeat: no-repeat, no-repeat;
 	background-attachment: fixed, fixed;
+}
+
+/* On phones a chat slides over the channel list, which would show through it. */
+html:root.mobile-layout [class*="GuildsLayout.module__mobilePagerSlot___"] {
+	background-color: rgb(${p});
+	background-image: var(--sparkcord-preset-image), var(--sparkcord-preset-gradient);
+	background-size: cover, cover;
+	background-position: center, center;
+	background-repeat: no-repeat, no-repeat;
 }
 
 ${byModuleClass(TRANSPARENT_WRAPPERS)} {

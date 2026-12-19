@@ -12,6 +12,7 @@ import {
 	SettingsIcon,
 	VideoSettingsIcon,
 } from '@app/features/ui/action_menu/ContextMenuIcons';
+import {BottomSheet} from '@app/features/ui/bottom_sheet/BottomSheet';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import type {MenuGroupType, MenuSheetItem} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
@@ -45,8 +46,9 @@ import {
 import {VOICE_VOLUME_MAX_PERCENT} from '@app/features/voice/utils/VoiceVolumeUtils';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
+import {RadioIcon, SpeakerHighIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
-import type React from 'react';
+import React, {Suspense, useCallback, useState} from 'react';
 
 const INPUT_PROFILE_DESCRIPTOR = msg({
 	message: 'Input profile: {processingModeLabel}',
@@ -362,11 +364,21 @@ interface VoiceMoreOptionsBottomSheetProps {
 	onClose: () => void;
 }
 
+const RadioPopout = React.lazy(() =>
+	import('@app/features/radio/RadioPopout').then((m) => ({default: m.RadioPopout})),
+);
+const SoundboardPopout = React.lazy(() =>
+	import('@app/features/soundboard/SoundboardPopout').then((m) => ({default: m.SoundboardPopout})),
+);
+
 export const VoiceMoreOptionsBottomSheet: React.FC<VoiceMoreOptionsBottomSheetProps> = observer(({isOpen, onClose}) => {
-	const {i18n} = useLingui();
+	const {i18n, t} = useLingui();
 	const voiceSettings = VoiceSettings;
 	const layoutMode = VoiceCallLayout.layoutMode;
 	const isGrid = layoutMode === 'grid';
+	// Sparkcord: on a computer these two have buttons in the voice panel, which phones don't show.
+	const [openExtra, setOpenExtra] = useState<'radio' | 'soundboard' | null>(null);
+	const handleExtraClose = useCallback(() => setOpenExtra(null), []);
 	const handleToggleGrid = () => {
 		if (isGrid) VoiceCallLayoutCommands.setLayoutMode('focus');
 		else VoiceCallLayoutCommands.setLayoutMode('grid');
@@ -436,6 +448,20 @@ export const VoiceMoreOptionsBottomSheet: React.FC<VoiceMoreOptionsBottomSheetPr
 		},
 	];
 	menuGroups.push({
+		items: [
+			{
+				icon: <RadioIcon weight="fill" className={sharedStyles.icon} />,
+				label: t`Radio and watch together`,
+				onClick: () => ModalCommands.runAfterBottomSheetClose(onClose, () => setOpenExtra('radio')),
+			},
+			{
+				icon: <SpeakerHighIcon weight="fill" className={sharedStyles.icon} />,
+				label: t`Soundboard`,
+				onClick: () => ModalCommands.runAfterBottomSheetClose(onClose, () => setOpenExtra('soundboard')),
+			},
+		],
+	});
+	menuGroups.push({
 		items: displayItems,
 	});
 	menuGroups.push({
@@ -466,11 +492,24 @@ export const VoiceMoreOptionsBottomSheet: React.FC<VoiceMoreOptionsBottomSheetPr
 		],
 	});
 	return (
-		<MenuBottomSheet
-			isOpen={isOpen}
-			onClose={onClose}
-			groups={menuGroups}
-			data-flx="voice.voice-settings-bottom-sheets.voice-more-options-bottom-sheet.menu-bottom-sheet"
-		/>
+		<>
+			<MenuBottomSheet
+				isOpen={isOpen}
+				onClose={onClose}
+				groups={menuGroups}
+				data-flx="voice.voice-settings-bottom-sheets.voice-more-options-bottom-sheet.menu-bottom-sheet"
+			/>
+			{openExtra && (
+				<BottomSheet
+					isOpen={true}
+					onClose={handleExtraClose}
+					disablePadding={true}
+					disableDefaultHeader={true}
+					data-flx="voice.voice-settings-bottom-sheets.voice-more-options-bottom-sheet.extra-sheet"
+				>
+					<Suspense fallback={null}>{openExtra === 'radio' ? <RadioPopout /> : <SoundboardPopout />}</Suspense>
+				</BottomSheet>
+			)}
+		</>
 	);
 });

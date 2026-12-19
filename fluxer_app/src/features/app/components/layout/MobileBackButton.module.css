@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.button {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	margin-inline-start: -0.5rem;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-full);
+	background: none;
+	color: var(--text-primary);
+	cursor: pointer;
+}
+
+.button svg {
+	width: 1.5rem;
+	height: 1.5rem;
+}
+
+.button:active {
+	background: var(--background-modifier-hover);
+}

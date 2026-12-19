@@ -66,12 +66,18 @@ class DiscordBridge {
 
 	/** A copy of something one of Discord's bots (Discord calls them apps) wrote. */
 	isDiscordAppCopy(message: {guildId?: string; channelId: string; webhookId?: string}, isBot: boolean): boolean {
-		if (!isBot || !message.webhookId || !message.guildId) return false;
+		if (!isBot || !message.webhookId) return false;
 		return this.linkedChannel(message.guildId, message.channelId) !== null;
 	}
 
-	linkedChannel(guildId: string, channelId: string): LinkedChannel | null {
-		return this.links.get(guildId)?.get(channelId) ?? null;
+	/** Messages loaded from history don't say which community they're in, so it's optional. */
+	linkedChannel(guildId: string | undefined, channelId: string): LinkedChannel | null {
+		if (guildId) return this.links.get(guildId)?.get(channelId) ?? null;
+		for (const links of this.links.values()) {
+			const link = links.get(channelId);
+			if (link) return link;
+		}
+		return null;
 	}
 
 	async loadLinks(guildId: string, force = false): Promise<void> {

@@ -3,8 +3,10 @@
 .root {
 	display: flex;
 	flex-direction: column;
-	width: 100%;
+	/* Its own width, since the pages are drawn to fit it: the message shrinks to its contents. */
+	width: 25rem;
 	min-width: 0;
+	max-width: 100%;
 	border-radius: 8px;
 	border: 1px solid var(--background-modifier-accent);
 	background: var(--background-secondary);
@@ -79,6 +81,18 @@
 	font-size: 0.75rem;
 	color: var(--text-secondary);
 	font-variant-numeric: tabular-nums;
+}
+
+/* The boxes around it would otherwise grow past a narrow message. */
+div:has(> .root),
+div:has(> div > .root) {
+	width: 100%;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* On phones there's no room for zoom next to the file name: the full screen view has it too. */
+:global(.mobile-layout) .zoomTool {
+	display: none;
 }
 
 .scroller {

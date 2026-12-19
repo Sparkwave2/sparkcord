@@ -23,6 +23,10 @@
 	}
 }
 
+:global(.mobile-layout) .page {
+	padding-bottom: var(--spacing-3);
+}
+
 .empty {
 	margin: var(--spacing-4) 0;
 	color: var(--text-secondary);
@@ -1020,7 +1024,11 @@ img.helperEmoji {
 	z-index: 5;
 	display: flex;
 	flex-direction: column;
-	background: var(--background-secondary);
+	/* Twice, so see-through themes still hide the cat behind it. */
+	background:
+		linear-gradient(var(--background-secondary), var(--background-secondary)),
+		var(--background-secondary);
+	backdrop-filter: blur(24px);
 	animation: cafePop 0.2s ease-out;
 }
 

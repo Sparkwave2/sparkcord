@@ -3,7 +3,8 @@
 .card {
 	display: flex;
 	gap: 1rem;
-	max-width: 30rem;
+	min-width: 0;
+	max-width: min(30rem, 100%);
 	margin-top: 0.25rem;
 	padding: 0.875rem 1rem;
 	border: 1px solid color-mix(in srgb, #ff7eb6 35%, transparent);
@@ -100,7 +101,21 @@
 }
 
 @media (max-width: 30rem) {
+	.card {
+		gap: 0.625rem;
+		padding: 0.75rem;
+	}
+
 	.catBox {
-		width: 4.5rem;
+		width: 3.5rem;
+	}
+
+	.stats {
+		column-gap: 0.5rem;
+	}
+
+	.statLabel {
+		font-size: 0.625rem;
+		letter-spacing: 0;
 	}
 }

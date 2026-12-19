@@ -92,7 +92,6 @@ export const EmojiRenderer = observer(function EmojiRenderer({
 		node.kind.kind === EmojiKind.Custom &&
 		!emojiData.emoji &&
 		message?.webhookId &&
-		message.guildId &&
 		DiscordBridge.linkedChannel(message.guildId, message.channelId)
 			? `${RuntimeConfig.apiEndpoint}/v${RuntimeConfig.apiCodeVersion}/sparkcord/discord-emojis/${node.kind.id}${node.kind.animated ? '.gif' : ''}`
 			: null;

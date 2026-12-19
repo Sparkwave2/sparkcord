@@ -3,6 +3,7 @@
 // Sparkcord: inline, scrollable PDF viewer for PDF attachments (pdf.js, loaded only when
 // a PDF scrolls into view). Pages render lazily as they come near the visible area.
 
+import {clsx} from 'clsx';
 import {fetchAttachmentBytes} from '@app/features/channel/components/embeds/attachments/AttachmentBytes';
 import styles from '@app/features/channel/components/embeds/attachments/PdfAttachmentPreview.module.css';
 import {PdfFullscreenViewer} from '@app/features/channel/components/embeds/attachments/PdfFullscreenViewer';
@@ -217,7 +218,7 @@ export function PdfAttachmentPreview({attachment, spoilerHidden}: PdfAttachmentP
 				<div className={styles.tools}>
 					<button
 						type="button"
-						className={styles.tool}
+						className={clsx(styles.tool, styles.zoomTool)}
 						onClick={() => zoomBy(-1)}
 						disabled={!doc || zoom === ZOOM_STEPS[0]}
 						aria-label={i18n._(ZOOM_OUT)}
@@ -225,10 +226,10 @@ export function PdfAttachmentPreview({attachment, spoilerHidden}: PdfAttachmentP
 					>
 						<MagnifyingGlassMinusIcon size={18} weight="bold" />
 					</button>
-					<span className={styles.zoomLabel}>{Math.round(zoom * 100)}%</span>
+					<span className={clsx(styles.zoomLabel, styles.zoomTool)}>{Math.round(zoom * 100)}%</span>
 					<button
 						type="button"
-						className={styles.tool}
+						className={clsx(styles.tool, styles.zoomTool)}
 						onClick={() => zoomBy(1)}
 						disabled={!doc || zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
 						aria-label={i18n._(ZOOM_IN)}

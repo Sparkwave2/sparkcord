@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {ProfilePlace} from '@app/features/profile_place/ProfilePlace';
 import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import {
 	CustomStatusDisplay,
@@ -622,6 +623,7 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 														/>
 													</div>
 												</div>
+												{!user.bot && <ProfilePlace userId={user.id} />}
 												<div
 													className={styles.customStatusRow}
 													data-flx="user.user-profile-mobile-sheet.user-profile-mobile-sheet-content.custom-status-row"

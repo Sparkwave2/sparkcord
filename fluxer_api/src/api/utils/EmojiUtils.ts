@@ -3,6 +3,7 @@
 import type {EmojiID, GuildID, UserID, WebhookID} from '@app/api/BrandedTypes';
 import {createEmojiID} from '@app/api/BrandedTypes';
 import {createMessageResponseDataService} from '@app/api/channel/services/message/MessageResponseDataService';
+import {isBridgeWebhook} from '@app/api/discord_bridge/BridgeTap';
 import type {GuildRepository} from '@app/api/guild/repositories/GuildRepository';
 import type {LimitConfigService} from '@app/api/limits/LimitConfigService';
 import {resolveLimitSafe} from '@app/api/limits/LimitConfigUtils';
@@ -46,6 +47,7 @@ export async function sanitizeCustomEmojis(params: SanitizeCustomEmojisParams): 
 		hasPermission,
 		parserFlags = MESSAGE_MARKDOWN_PARSER_FLAGS,
 	} = params;
+	if (webhookId !== null && isBridgeWebhook(webhookId)) return content;
 	const allEmojiMatches = await collectEmojiMatches(content, parserFlags);
 	if (allEmojiMatches.length === 0) {
 		return content;
