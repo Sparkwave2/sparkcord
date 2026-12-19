@@ -27,9 +27,12 @@ changed in the old containers' volumes, so going back is possible until you dele
 **What was tested:** this exact route (backup, `import`, `restore`, start) was done on the
 local test server, which came from the same old layout and Sparkcord version. Every table
 had the same number of rows afterwards, and uploads, tuppers, name fonts, soundboard,
-personal emojis and Catnip Café saves were all there.
+personal emojis and Catnip Café saves were all there. The Discord bridge was tried locally
+with a real bot: messages and pictures work both ways.
 **What was not tested:** this server. Its processor (arm64), its domain and HTTPS, the VPS
-in front of it, and its own coturn are all different from the local test.
+in front of it, and its own coturn are all different from the local test. Reactions and
+polls over the Discord bridge were only tried against a stand-in for Discord, and
+Sparkcord profile pictures on Discord can only be seen from a public server (step 9).
 
 ## Rules
 
@@ -40,6 +43,9 @@ in front of it, and its own coturn are all different from the local test.
 - Do not mix versions. The image must be built on the Fluxer release named in `UPSTREAM`.
 - Don't print `.env`, `fluxer.env`, or anything from `backup/` into chat or logs: they hold
   every password and key.
+- Several steps use names set in earlier ones (`OLD`, `NEW`, `project`, `BUNDLE`, `C`,
+  `archive`). If your commands each run in a new shell, start every one with
+  `. ~/sparkcord-update.sh`, the file step 0 makes and later steps add to.
 - If a step's output differs from what's described, stop and ask the owner.
 - Tell the owner before step 4: the server is **offline from step 4 to step 8**. Expect
   10 to 30 minutes, mostly copying.
@@ -53,6 +59,7 @@ OLD=~/fluxer                       # the folder with the old docker-compose.yml 
 NEW=~/sparkcord                    # the new folder; its name must differ from the old project's
 project=$(docker ps -a --format '{{.Label "com.docker.compose.project"}} {{.Image}}' | awk '$2 ~ /fluxer-api/ {print $1; exit}')
 echo "project: $project"           # usually fluxer
+printf 'OLD=%s\nNEW=%s\nproject=%s\n' "$OLD" "$NEW" "$project" > ~/sparkcord-update.sh
 docker compose ls -a               # which -f files the project was started with
 docker network ls | grep "$project"
 docker ps --format '{{.Names}}\t{{.Image}}\t{{.Ports}}' | sort
@@ -91,7 +98,7 @@ processor.
 ```sh
 tar -xzf sparkcord-server-*.tar.gz && cd sparkcord-server-*/
 ./install.sh
-BUNDLE=$PWD
+BUNDLE=$PWD; echo "BUNDLE=$BUNDLE" >> ~/sparkcord-update.sh
 ```
 
 ### From source (slow; needs about 8 GB of free memory and 20 GB of disk)
@@ -106,6 +113,7 @@ If that lists changes you made by hand (such as the `style: null` fix in
 
 ```sh
 git fetch origin && git checkout sparkcord && git pull --ff-only
+ls fluxer_api/src/api/discord_bridge   # missing: this version isn't on GitHub yet, ask the owner
 cat sparkcord/UPSTREAM             # release=2026.1213.174433
 docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/src -w /src node:26-trixie-slim sh -c '
   npx -y pnpm@11.27.0 install --frozen-lockfile --filter "fluxer_api..." &&
@@ -118,7 +126,7 @@ docker build -f sparkcord/dev/Dockerfile --build-arg BASE_IMAGE=ghcr.io/fluxerap
   --build-arg SPARKCORD_VERSION=$V --build-context assets=docker-image://sparkcord/app-assets:dev \
   --build-context api=fluxer_api/dist -t sparkcord/fluxer:$V -t sparkcord/fluxer:current sparkcord/dev/tracker
 docker build -t sparkcord/tracker:$V -t sparkcord/tracker:current sparkcord/dev/tracker
-BUNDLE=$PWD/sparkcord/dev
+BUNDLE=$PWD/sparkcord/dev; echo "BUNDLE=$BUNDLE" >> ~/sparkcord-update.sh
 ```
 
 ### Check the image
@@ -172,7 +180,9 @@ docker compose config --quiet && docker compose run --rm --no-deps fluxer check-
 
 The last line starts with `configuration is valid`.
 
-## 3. Write down what the data looks like
+## 3. Try counting the data
+
+Step 4 counts again for the comparison, once nobody can post anymore.
 
 ```sh
 Q="select table_name||'='||count(*) from fluxer_kv group by table_name order by 1"
@@ -199,6 +209,8 @@ cp .env backup/env
 docker start "${project}-postgres-1" "${project}-valkey-1" "${project}-nats-1" "${project}-seaweedfs-1"
 sleep 15
 docker exec "${project}-postgres-1" pg_dump -U fluxer -Fc fluxer > backup/fluxer.dump
+Q="select table_name||'='||count(*) from fluxer_kv group by table_name order by 1"
+docker exec "${project}-postgres-1" psql -U fluxer -At -c "$Q" > ~/before.txt
 ls -lh backup
 ```
 
@@ -223,6 +235,7 @@ EOF
 C="docker compose -f compose.yaml -f compose.override.yaml -f import.yaml"
 archive=$($C run --rm --no-deps -T fluxer import - < "$OLD/.env")
 echo "$archive"
+printf 'C="%s"\narchive=%s\n' "$C" "$archive" >> ~/sparkcord-update.sh
 ```
 
 The network name is the one step 0 showed. The import lists what it copies and ends with
@@ -241,6 +254,7 @@ If the import says a setting has no value, or the old project got settings from 
 ```sh
 docker inspect $(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=api") $(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=unfurl") > "$OLD/backup/containers.json"
 archive=$($C run --rm --no-deps -T fluxer import - < "$OLD/backup/containers.json")
+echo "archive=$archive" >> ~/sparkcord-update.sh
 ```
 
 ## 6. Copy the certificates
@@ -298,7 +312,63 @@ Then in a browser, signed in as a normal user (no new sign-in should be needed):
 6. In the admin panel, open "Search Index" and choose "Reindex everything": search starts
    empty.
 
-Tell the owner what you checked and what you couldn't.
+7. On a profile, the owner can set a country and location (Settings, Profile), and the
+   flag shows its country's name when hovered over.
+8. Stream of Consciousness, the wave button in the list on the left, opens, and two people who
+   have it open see each other's messages. It keeps no history on purpose.
+
+Tell the owner what you checked and what you couldn't. The server is back online now.
+
+## 9. Switch on the new things (optional, the owner decides)
+
+Nothing here needs a restart or a setting in `fluxer.env`.
+
+### Polls
+
+Fluxer ships with polls off. Off means nobody can make one, and polls from Discord arrive
+as plain text. An admin turns them on in the admin panel: "Instance Config", section
+"Polls", tick "Allow polls", set "Rollout (basis points)" to `10000` (everybody; `100` would
+be 1%), and save that section. People see "Create poll" in the + menu after reloading.
+
+### Discord bridge
+
+It runs inside the server and is set up per community in the app, by someone who manages
+that community: Community settings, "Discord". **The owner does this, not you**: it needs
+the bot's token, which must not go through chat, logs or files. The server keeps it
+encrypted.
+
+Before they start, check that the server can reach Discord. This prints `200`:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://discord.com/api/v10/gateway
+```
+
+What the owner should know:
+
+- **Use a new bot, or a new token.** If the same bot is still connected on the local test
+  server, messages in a channel linked on both are copied by both.
+- In Discord's Developer Portal the bot needs **Message Content Intent**. Server Members
+  and Presence Intent are for the list of people on Discord.
+- Invite the bot with the link the tab shows. It asks for the permissions it needs,
+  "Add Reactions" and "Manage Webhooks" among them.
+- If the old separate script (`sparkcord/bridge/bridge.mjs`) runs anywhere for the same
+  channels, stop it first, or everything arrives twice.
+
+Then check, in a linked channel:
+
+1. A message and a picture from each side arrive once on the other, without a reload.
+2. **The sender's Sparkcord picture shows on Discord.** Discord fetches it from this server,
+   so if it doesn't, open the picture's address from outside the home network. A firewall
+   or bot filter on the VPS that refuses Discord gives the same result.
+3. A reaction made on Discord shows up here, and the other way round.
+4. A poll from each side arrives, if polls are on.
+
+How it is meant to work, so don't report these as faults: pictures from Discord stay on
+Discord and disappear here if they are deleted there or the bot is removed; on Discord
+all reactions from Sparkcord with the same emoji count as one, the bot's; votes made here
+can't be sent to Discord; threads aren't copied.
+
+If something doesn't arrive: `docker compose exec fluxer fluxerd logs api | grep bridge`.
 
 ## Going back
 
@@ -317,15 +387,21 @@ Only when the owner says the new server is fine, and not before a few days have 
 
 ```sh
 cd "$OLD" && docker compose -p "$project" down -v
-docker image prune -a              # lists what it will delete first
+docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^sparkcord/.*:dev$|fluxer'
 ```
+
+Show the owner that list and remove the old ones by name with `docker image rm`. Keep
+`sparkcord/fluxer:*`, `sparkcord/tracker:current` and
+`ghcr.io/fluxerapp/fluxer:2026.1213.174433`. Don't use `docker image prune -a`: it
+deletes every image on this machine that no container uses, other projects' included.
 
 Keep `$OLD/backup` somewhere safe for longer. It holds every password and key. The import's
 archive can go too: `docker compose exec fluxer rm "$archive"`.
 
 ## Every update after this one
 
-No data moves anymore. Build the new images (step 1), then:
+No data moves anymore, and the Discord bridge reconnects by itself. Build the new images
+(step 1), then:
 
 ```sh
 cd "$NEW"
