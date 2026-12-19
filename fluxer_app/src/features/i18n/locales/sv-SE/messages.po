@@ -14545,7 +14545,6 @@ msgstr "Dekorativ avdelare"
 #: src/features/ui/action_menu/items/SearchMenuData.tsx
 #: src/features/ui/action_menu/items/SearchProviderMenuItems.tsx
 #: src/features/user/components/modals/tabs/component_gallery_tab/MarkdownTab.tsx
-#: src/features/user/components/modals/tabs/TuppersTab.tsx
 msgid "Default"
 msgstr "Standard"
 
@@ -27150,7 +27149,6 @@ msgid "Name"
 msgstr "Namn"
 
 #: src/features/name_font/NameFontPicker.tsx
-#: src/features/user/components/modals/tabs/TuppersTab.tsx
 msgid "Name font"
 msgstr ""
 

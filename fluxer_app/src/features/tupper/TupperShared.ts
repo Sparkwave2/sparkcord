@@ -65,6 +65,18 @@ export function proxyColorString(color: number | null | undefined): string | und
 	return color != null ? `#${color.toString(16).padStart(6, '0')}` : undefined;
 }
 
+/**
+ * The colour of a tupper's name. In a community it looks like its owner's name there (role
+ * colour; pair it with the member's name style), falling back to the tupper's own colour.
+ * Elsewhere, such as in group chats, pass no member: tuppers have their own colour there.
+ */
+export function tupperNameColor(
+	color: number | null | undefined,
+	owner: {getColorString(): string | undefined} | null | undefined,
+): string | undefined {
+	return owner?.getColorString() ?? proxyColorString(color);
+}
+
 export function formatProxyTag(tag: ProxyTag): string {
 	return `${tag.prefix ?? ''}text${tag.suffix ?? ''}`;
 }

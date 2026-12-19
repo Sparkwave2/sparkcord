@@ -12,7 +12,7 @@ import {SafeMarkdown} from '@app/features/messaging/components/markdown';
 import {MarkdownContext} from '@app/features/messaging/components/markdown/renderers/RendererTypes';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {TupperPopout} from '@app/features/tupper/TupperPopout';
-import {getProxyDisplayName, proxyColorString} from '@app/features/tupper/TupperShared';
+import {getProxyDisplayName, tupperNameColor} from '@app/features/tupper/TupperShared';
 import MessageReferences, {MessageReferenceState} from '@app/features/messaging/state/MessageReferences';
 import {goToMessage} from '@app/features/messaging/utils/MessageNavigator';
 import {getPollSummary} from '@app/features/messaging/utils/PollUtils';
@@ -250,7 +250,7 @@ export const ReplyPreview = observer(
 							style={
 								{
 									'--replied-username-color': referencedMessage.proxy
-										? proxyColorString(referencedMessage.proxy.color)
+										? tupperNameColor(referencedMessage.proxy.color, GuildMembers.getMember(resolvedGuildId ?? '', referencedMessage.author.id))
 										: (groupNameColor ?? GuildMembers.getMember(resolvedGuildId ?? '', referencedMessage.author.id)?.getColorString()),
 								} as CSSProperties
 							}
@@ -261,11 +261,7 @@ export const ReplyPreview = observer(
 							<FontSpan font={referencedMessage.proxy?.font}>
 	<NameFont userId={referencedMessage.proxy ? null : referencedMessage.author.id} guildId={resolvedGuildId ?? null}>
 	<StyledName
-								nameStyle={
-									referencedMessage.proxy
-										? null
-										: GuildMembers.getMember(resolvedGuildId ?? '', referencedMessage.author.id)?.getNameStyle()
-								}
+								nameStyle={GuildMembers.getMember(resolvedGuildId ?? '', referencedMessage.author.id)?.getNameStyle()}
 							>
 								{`${message.mentions.some((mention) => mention.id === referencedMessage.author.id) ? '@' : ''}${referencedMessage.proxy ? getProxyDisplayName(referencedMessage.proxy) : NicknameUtils.getNickname(referencedMessage.author, resolvedGuildId)}`}
 							</StyledName>
@@ -291,7 +287,7 @@ export const ReplyPreview = observer(
 							style={
 								{
 									'--replied-username-color': referencedMessage.proxy
-										? proxyColorString(referencedMessage.proxy.color)
+										? tupperNameColor(referencedMessage.proxy.color, GuildMembers.getMember(resolvedGuildId ?? '', referencedMessage.author.id))
 										: (groupNameColor ?? GuildMembers.getMember(resolvedGuildId ?? '', referencedMessage.author.id)?.getColorString()),
 								} as CSSProperties
 							}
@@ -304,11 +300,7 @@ export const ReplyPreview = observer(
 							<FontSpan font={referencedMessage.proxy?.font}>
 	<NameFont userId={referencedMessage.proxy ? null : referencedMessage.author.id} guildId={resolvedGuildId ?? null}>
 	<StyledName
-								nameStyle={
-									referencedMessage.proxy
-										? null
-										: GuildMembers.getMember(resolvedGuildId ?? '', referencedMessage.author.id)?.getNameStyle()
-								}
+								nameStyle={GuildMembers.getMember(resolvedGuildId ?? '', referencedMessage.author.id)?.getNameStyle()}
 							>
 								{`${message.mentions.some((mention) => mention.id === referencedMessage.author.id) ? '@' : ''}${referencedMessage.proxy ? getProxyDisplayName(referencedMessage.proxy) : NicknameUtils.getNickname(referencedMessage.author, resolvedGuildId)}`}
 							</StyledName>

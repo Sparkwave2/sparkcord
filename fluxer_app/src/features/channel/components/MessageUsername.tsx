@@ -11,7 +11,7 @@ import type {Guild} from '@app/features/guild/models/Guild';
 import {isKeyboardActivationKey} from '@app/features/input/utils/KeyboardUtils';
 import type {GuildMember} from '@app/features/member/models/GuildMember';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
-import {getProxyDisplayName, proxyColorString} from '@app/features/tupper/TupperShared';
+import {getProxyDisplayName, tupperNameColor} from '@app/features/tupper/TupperShared';
 import styles from '@app/features/theme/styles/Message.module.css';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
@@ -61,7 +61,7 @@ export const MessageUsername = observer(
 		);
 		const color =
 			previewColor ||
-			(proxy ? proxyColorString(proxy.color) : (member?.getColorString() ?? groupNameColor));
+			(proxy ? tupperNameColor(proxy.color, member) : (member?.getColorString() ?? groupNameColor));
 		const onPopoutToggle = useMaybeMessageViewContext()?.onPopoutToggle;
 		const handlePopoutOpen = useCallback(() => onPopoutToggle?.(true), [onPopoutToggle]);
 		const handlePopoutClose = useCallback(() => onPopoutToggle?.(false), [onPopoutToggle]);
@@ -90,7 +90,7 @@ export const MessageUsername = observer(
 <StyledName nameStyle={
 							previewNameStyle !== undefined
 								? previewNameStyle
-								: proxy || previewColor
+								: previewColor
 									? null
 									: member?.getNameStyle()
 						}>

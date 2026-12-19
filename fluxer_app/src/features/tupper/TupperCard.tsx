@@ -2,10 +2,13 @@
 
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import Authentication from '@app/features/auth/state/Authentication';
+import Channels from '@app/features/channel/state/Channels';
+import GuildMembers from '@app/features/member/state/GuildMembers';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {http} from '@app/features/platform/transport/RestTransport';
+import {StyledName} from '@app/features/role_style/RoleNameStyle';
 import styles from '@app/features/tupper/TupperCard.module.css';
-import {proxyColorString} from '@app/features/tupper/TupperShared';
+import {proxyColorString, tupperNameColor} from '@app/features/tupper/TupperShared';
 import {openTupperSystem} from '@app/features/tupper/TupperSystem';
 import {Avatar} from '@app/features/ui/components/Avatar';
 import {Trans} from '@lingui/react/macro';
@@ -86,6 +89,9 @@ export const TupperCard = observer(function TupperCard({message, onClose, varian
 	const name = proxy.name;
 	const avatarUrl = proxy.avatar_url ?? card?.avatar_url ?? undefined;
 	const color = proxyColorString(proxy.color ?? card?.color);
+	// In a community the name looks like the owner's name there, as in the chat.
+	const member = GuildMembers.getMember(Channels.getChannel(message.channelId)?.guildId ?? '', owner.id);
+	const nameColor = tupperNameColor(proxy.color ?? card?.color, member);
 	const pronouns = card?.pronouns ?? proxy.pronouns;
 	const systemTag = proxy.system_tag ?? card?.system_tag ?? null;
 	const systemName = card?.system_name ?? null;
@@ -115,8 +121,10 @@ export const TupperCard = observer(function TupperCard({message, onClose, varian
 			/>
 			<div className={styles.body}>
 				<div className={styles.nameRow}>
-					<span className={styles.name} style={color ? {color} : undefined}>
-						<FontSpan font={card?.font ?? proxy.font}>{name}</FontSpan>
+					<span className={styles.name} style={nameColor ? {color: nameColor} : undefined}>
+						<FontSpan font={card?.font ?? proxy.font}>
+							<StyledName nameStyle={member?.getNameStyle()}>{name}</StyledName>
+						</FontSpan>
 					</span>
 					<span className={styles.badge}>
 						<Trans comment="Badge on a tupper profile card marking it as a proxy member, not a real account">

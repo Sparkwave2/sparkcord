@@ -609,6 +609,8 @@ export class TupperService {
 			color: imported.color,
 			birthday: imported.birthday,
 			tag: imported.tag,
+			// Exports don't have Sparkcord's fonts: importing again keeps the chosen one.
+			font: current?.font ?? null,
 			external_id: imported.externalId,
 			import_source: source,
 			position,
@@ -682,6 +684,34 @@ export class TupperService {
 		if (autoId === null) return null;
 		const tupper = tuppers.find((row) => row.tupper_id === autoId);
 		return tupper ? {tupper, content, settings: effective} : null;
+	}
+
+	/**
+	 * Decides whether an edit sends the message as a (different) tupper: only when the new
+	 * text has proxy tags. Autoproxy never applies to edits, and a latch doesn't follow them.
+	 */
+	async resolveReproxy(params: {
+		userId: UserID;
+		channelId: ChannelID;
+		messageId: MessageID;
+		content: string;
+		hasAttachments: boolean;
+	}): Promise<ResolvedProxy | null> {
+		const settings = await this.getSettings(params.userId);
+		if (!settings.proxy_enabled) return null;
+		const tuppers = await this.repo.listByUser(params.userId);
+		const match = matchProxyTags(
+			params.content,
+			tuppers.map((row) => ({tupper: row, proxyTags: parseTags(row.proxy_tags), keepProxy: row.keep_proxy})),
+			{allowEmptyContent: params.hasAttachments},
+		);
+		if (!match) return null;
+		if (match.tupper.keep_proxy) {
+			// Its messages keep their tags, so any edit of one matches: that's not a new choice.
+			const [current] = await this.repo.findMessages(params.channelId, [params.messageId]);
+			if (current?.tupper_id === match.tupper.tupper_id) return null;
+		}
+		return {tupper: match.tupper, content: match.content, settings};
 	}
 
 	snapshotFor(resolved: ResolvedProxy, channelId: ChannelID, messageId: MessageID, userId: UserID): TupperMessageRow {

@@ -23,6 +23,8 @@ import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
 import {Logger} from '@app/api/Logger';
 import type {RequestCache} from '@app/api/middleware/RequestCacheMiddleware';
 import type {Message} from '@app/api/models/Message';
+import type {User} from '@app/api/models/User';
+import {getTupperService, type ResolvedProxy} from '@app/api/tupper/TupperService';
 import {assertAccountNotLimited} from '@app/api/user/AccountLimit';
 import {assertMayStartConversation, oneToOneDmRecipient} from '@app/api/user/NewConversationLimit';
 import type {UserRepository} from '@app/api/user/repositories/UserRepository';
@@ -111,6 +113,9 @@ export class MessageEditService {
 		}
 		const user = await this.deps.userRepository.findUnique(userId);
 		this.deps.validationService.validateMessageEditable(message);
+		// Sparkcord: editing proxy tags into your message sends it as that tupper instead.
+		const reproxy = user && message.authorId === userId ? await this.resolveReproxy(user, message, data) : null;
+		if (reproxy) data = {...data, content: reproxy.content};
 		this.deps.validationService.validateMessageContent(data, user, {
 			isUpdate: true,
 			guildFeatures: guild?.features ?? null,
@@ -194,6 +199,14 @@ export class MessageEditService {
 				}),
 			);
 		});
+		if (reproxy) {
+			// Before the update goes out, so it already names the tupper.
+			await getTupperService()
+				.recordProxiedMessage(getTupperService().snapshotFor(reproxy, channelId, messageId, userId))
+				.catch((error) =>
+					Logger.warn({error, messageId: messageId.toString()}, '[tuppers] failed to record reproxied message'),
+				);
+		}
 		let updatedMessage = updateResult.message;
 		if (data.content !== undefined || data.allowed_mentions !== undefined || data.embeds !== undefined) {
 			const mentionResult = await this.deps.processingService.handleMentions({
@@ -233,6 +246,22 @@ export class MessageEditService {
 			this.deps.searchService.updateMessageIndex(updatedMessage);
 		}
 		return {message: updatedMessage, authChannel};
+	}
+
+	private async resolveReproxy(user: User, message: Message, data: MessageUpdateRequest): Promise<ResolvedProxy | null> {
+		if (!data.content || user.isBot || message.webhookId) return null;
+		try {
+			return await getTupperService().resolveReproxy({
+				userId: user.id,
+				channelId: message.channelId,
+				messageId: message.id,
+				content: data.content,
+				hasAttachments: (data.attachments?.length ?? 0) > 0,
+			});
+		} catch (error) {
+			Logger.warn({error, messageId: message.id.toString()}, '[tuppers] reproxy lookup failed; editing as is');
+			return null;
+		}
 	}
 
 	private getEffectiveAllowedMentionsForEdit({

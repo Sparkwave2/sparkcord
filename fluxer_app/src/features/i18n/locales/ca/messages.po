@@ -14539,7 +14539,6 @@ msgstr "Separador decoratiu"
 #: src/features/ui/action_menu/items/SearchMenuData.tsx
 #: src/features/ui/action_menu/items/SearchProviderMenuItems.tsx
 #: src/features/user/components/modals/tabs/component_gallery_tab/MarkdownTab.tsx
-#: src/features/user/components/modals/tabs/TuppersTab.tsx
 msgid "Default"
 msgstr "Per defecte"
 
@@ -27144,7 +27143,6 @@ msgid "Name"
 msgstr "Nom"
 
 #: src/features/name_font/NameFontPicker.tsx
-#: src/features/user/components/modals/tabs/TuppersTab.tsx
 msgid "Name font"
 msgstr ""
 

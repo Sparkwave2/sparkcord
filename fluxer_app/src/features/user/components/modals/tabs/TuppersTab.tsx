@@ -21,8 +21,8 @@ import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {FontSpan, nameFontFamily} from '@app/features/name_font/NameFont';
-import {NAME_FONTS} from '@fluxer/constants/src/NameFonts';
+import {FontSpan} from '@app/features/name_font/NameFont';
+import {TupperFontPicker} from '@app/features/name_font/NameFontPicker';
 
 const logger = new Logger('Tuppers');
 
@@ -151,24 +151,12 @@ const TupperEditor: React.FC<{
 					onChange={(e) => set('tag', e.target.value)}
 					data-flx="user.tuppers-tab.editor.tag"
 				/>
-				<label className={styles.fontField}>
-					<span className={styles.fontLabel}>{t`Name font`}</span>
-					<select
-						className={styles.fontSelect}
-						value={draft.font}
-						onChange={(e) => set('font', e.target.value)}
-						style={{fontFamily: nameFontFamily(draft.font)}}
-						data-flx="user.tuppers-tab.editor.font"
-					>
-						<option value="">{t`Default`}</option>
-						{NAME_FONTS.map((font) => (
-							<option key={font.id} value={font.id} style={{fontFamily: nameFontFamily(font.id)}}>
-								{font.family}
-							</option>
-						))}
-					</select>
-				</label>
 			</div>
+			<TupperFontPicker
+				font={draft.font || null}
+				previewName={draft.displayName.trim() || draft.name.trim() || t`Name`}
+				onChange={(font) => set('font', font ?? '')}
+			/>
 			<Textarea
 				label={t`Proxy tags, one per line (write "text" where the message goes, e.g. [text] or k:text)`}
 				value={draft.tags}

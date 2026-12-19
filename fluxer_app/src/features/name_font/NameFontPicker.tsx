@@ -28,6 +28,81 @@ const ACCOUNT_LABEL = msg({
 	comment: 'Name font option in a community profile: use the font chosen for the whole account.',
 });
 
+interface FontOption {
+	key: string;
+	label: string;
+	font: string | null;
+	value: string | null;
+	selected: boolean;
+}
+
+function FontGrid({
+	options,
+	previewName,
+	disabled,
+	busy,
+	label,
+	onChoose,
+}: {
+	options: ReadonlyArray<FontOption>;
+	previewName: string;
+	disabled?: boolean;
+	busy?: boolean;
+	label?: string;
+	onChoose: (value: string | null) => void;
+}) {
+	return (
+		<div className={styles.grid} role="radiogroup" aria-busy={busy} aria-label={label}>
+			{options.map((option) => (
+				<button
+					key={option.key}
+					type="button"
+					role="radio"
+					aria-checked={option.selected}
+					className={clsx(styles.option, option.selected && styles.optionSelected)}
+					disabled={disabled}
+					onClick={() => onChoose(option.value)}
+					title={option.label}
+				>
+					<span className={styles.sample} style={{fontFamily: nameFontFamily(option.font)}}>
+						{previewName}
+					</span>
+					<span className={styles.optionLabel}>{option.label}</span>
+				</button>
+			))}
+		</div>
+	);
+}
+
+/** Picks a tupper's name font. Part of the tupper editor: saves with the rest of it. */
+export function TupperFontPicker({
+	font,
+	previewName,
+	onChange,
+}: {
+	font: string | null;
+	previewName: string;
+	onChange: (font: string | null) => void;
+}) {
+	const {i18n, t} = useLingui();
+	return (
+		<div className={styles.field}>
+			<div className={styles.label}>
+				<Trans>Name font</Trans>
+			</div>
+			<FontGrid
+				label={t`Name font`}
+				previewName={previewName}
+				onChoose={onChange}
+				options={[
+					{key: 'none', label: i18n._(DEFAULT_LABEL), font: null, value: null, selected: font === null},
+					...NAME_FONTS.map(({id, family}) => ({key: id, label: family, font: id, value: id, selected: font === id})),
+				]}
+			/>
+		</div>
+	);
+}
+
 export function NameFontPicker({
 	userId,
 	guildId,
@@ -77,7 +152,7 @@ export function NameFontPicker({
 		[guildId, userId],
 	);
 
-	const options: Array<{key: string; label: string; font: string | null; value: string | null; selected: boolean}> = [];
+	const options: Array<FontOption> = [];
 	if (guildId) {
 		options.push({
 			key: 'account',
@@ -112,25 +187,13 @@ export function NameFontPicker({
 					<Trans>The font your name is shown in, everywhere. Saves right away.</Trans>
 				)}
 			</p>
-			<div className={styles.grid} role="radiogroup" aria-busy={saving || mine === null}>
-				{options.map((option) => (
-					<button
-						key={option.key}
-						type="button"
-						role="radio"
-						aria-checked={option.selected}
-						className={clsx(styles.option, option.selected && styles.optionSelected)}
-						disabled={disabled || saving || mine === null}
-						onClick={() => void choose(option.value)}
-						title={option.label}
-					>
-						<span className={styles.sample} style={{fontFamily: nameFontFamily(option.font)}}>
-							{previewName}
-						</span>
-						<span className={styles.optionLabel}>{option.label}</span>
-					</button>
-				))}
-			</div>
+			<FontGrid
+				options={options}
+				previewName={previewName}
+				disabled={disabled || saving || mine === null}
+				busy={saving || mine === null}
+				onChoose={(value) => void choose(value)}
+			/>
 			{error && <p className={styles.error}>{i18n._(FAILED)}</p>}
 		</div>
 	);
