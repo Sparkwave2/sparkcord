@@ -108,11 +108,11 @@ interface ReadMessage {
 	webhook_id?: string;
 	content?: string | null;
 	author?: {bot?: boolean};
-	attachments?: Array<unknown>;
+	attachments?: Array<{id?: unknown}>;
 	reactions?: Array<{emoji: {id?: string | null; discord?: boolean}}>;
 	referenced_message?: ReadMessage | null;
 	message_reference?: {message_id?: string | null} | null;
-	message_snapshots?: Array<{content?: string | null; attachments?: Array<unknown> | null}> | null;
+	message_snapshots?: Array<{content?: string | null; attachments?: Array<{id?: unknown}> | null}> | null;
 }
 
 class DiscordBridge {

@@ -116,17 +116,22 @@ export function linkLifetimeSeconds(url: string, now = Date.now()): number {
 interface ShownMessage {
 	id?: string;
 	content?: string | null;
-	attachments?: Array<unknown> | null;
+	attachments?: Array<{id?: unknown}> | null;
 	message_reference?: {message_id?: string | null} | null;
-	message_snapshots?: Array<{content?: string | null; attachments?: Array<unknown> | null}> | null;
+	message_snapshots?: Array<{content?: string | null; attachments?: Array<{id?: unknown}> | null}> | null;
 }
 
-/** Puts the files in a message that is about to be read. */
+/**
+ * Puts the files in a message that is about to be read. New messages come by twice, when
+ * they are built and when they are sent out, so files that are already there are left out.
+ */
 export function withFiles<T extends ShownMessage>(message: T, sparkcordId: string, files: BridgeFiles, base: string): T {
+	const ids = new Set<unknown>(files.files.map((file) => file.id));
+	const others = (message.attachments ?? []).filter((attachment) => !ids.has(attachment.id));
 	return {
 		...message,
 		content: message.content === files.placeholder ? '' : message.content,
-		attachments: [...fileAttachments(sparkcordId, files, base), ...(message.attachments ?? [])],
+		attachments: [...fileAttachments(sparkcordId, files, base), ...others],
 	};
 }
 

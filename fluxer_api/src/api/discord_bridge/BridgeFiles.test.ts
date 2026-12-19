@@ -43,6 +43,17 @@ describe('files that stay on Discord', () => {
 		]);
 	});
 
+	it('shows each file once when a message passes through twice, as live messages do', () => {
+		const files = describeFiles(where, [cat]);
+		const own = {id: '90'};
+		const once = withFiles({id: '5', content: '📎 my cat.png', attachments: [own]}, '5', files, base);
+		expect(withFiles(once, '5', files, base)).toEqual(once);
+		expect(once.attachments).toHaveLength(2);
+		const forward = {message_reference: {message_id: '5'}, message_snapshots: [{content: ''}]};
+		const forwarded = withForwardedFiles(forward, files, base);
+		expect(withForwardedFiles(forwarded, files, base)).toEqual(forwarded);
+	});
+
 	it('keeps a link until an hour before it runs out', () => {
 		const now = 1_700_000_000_000;
 		const url = `https://cdn.discordapp.com/a?ex=${(1_700_000_000 + 7200).toString(16)}`;
