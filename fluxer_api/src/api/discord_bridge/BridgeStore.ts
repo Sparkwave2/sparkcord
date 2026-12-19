@@ -6,6 +6,7 @@
 
 import {createCipheriv, createDecipheriv, createHmac, randomBytes} from 'node:crypto';
 import {Config} from '@app/api/Config';
+import type {BridgeFiles} from '@app/api/discord_bridge/BridgeFiles';
 import {getKVClient} from '@app/api/middleware/ServiceRegistry';
 
 export interface BridgeLink {
@@ -129,4 +130,64 @@ export async function botMessages(sparkcordIds: Array<string>): Promise<Set<stri
 
 export async function deleteMirror(channelId: string, discordIds: Array<string>, sparkcordId: string): Promise<void> {
 	await getKVClient().del(sparkcordKey(sparkcordId), ...discordIds.map((id) => discordKey(channelId, id)));
+}
+
+// ---- Files that stay on Discord. Kept for as long as the message is. ----
+
+const filesKey = (messageId: string) => `sparkcord:bridge:f:${messageId}`;
+const linkKey = (fileId: string) => `sparkcord:bridge:u:${fileId}`;
+
+export async function saveFiles(sparkcordId: string, files: BridgeFiles): Promise<void> {
+	await getKVClient().set(filesKey(sparkcordId), JSON.stringify(files));
+}
+
+export async function filesOf(sparkcordIds: Array<string>): Promise<Map<string, BridgeFiles>> {
+	const found = new Map<string, BridgeFiles>();
+	if (sparkcordIds.length === 0) return found;
+	const values = await getKVClient().mget(...sparkcordIds.map(filesKey));
+	for (const [index, value] of values.entries()) if (value) found.set(sparkcordIds[index]!, JSON.parse(value));
+	return found;
+}
+
+/** Discord's current link to a file, until it runs out. */
+export const savedLink = (fileId: string) => getKVClient().get(linkKey(fileId));
+
+export async function saveLink(fileId: string, url: string, seconds: number): Promise<void> {
+	if (seconds > 0) await getKVClient().setex(linkKey(fileId), seconds, url);
+}
+
+export async function forgetMessage(sparkcordId: string): Promise<void> {
+	await getKVClient().del(filesKey(sparkcordId), botKey(sparkcordId));
+}
+
+// ---- People and emojis of Discord in reactions and votes, which carry only an id. ----
+
+export interface BridgePerson {
+	name: string;
+	username: string;
+}
+
+const personKey = (userId: string) => `sparkcord:bridge:p:${userId}`;
+const emojiKey = (emojiId: string) => `sparkcord:bridge:e:${emojiId}`;
+
+export async function savePerson(userId: string, person: BridgePerson): Promise<void> {
+	await getKVClient().set(personKey(userId), JSON.stringify(person));
+}
+
+export async function discordPeople(userIds: Array<string>): Promise<Map<string, BridgePerson>> {
+	const found = new Map<string, BridgePerson>();
+	if (userIds.length === 0) return found;
+	const values = await getKVClient().mget(...userIds.map(personKey));
+	for (const [index, value] of values.entries()) if (value) found.set(userIds[index]!, JSON.parse(value));
+	return found;
+}
+
+export async function markDiscordEmoji(emojiId: string): Promise<void> {
+	await getKVClient().set(emojiKey(emojiId), '1');
+}
+
+export async function discordEmojis(emojiIds: Array<string>): Promise<Set<string>> {
+	if (emojiIds.length === 0) return new Set();
+	const values = await getKVClient().mget(...emojiIds.map(emojiKey));
+	return new Set(emojiIds.filter((_, index) => values[index] != null));
 }

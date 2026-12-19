@@ -80,7 +80,42 @@ export interface DiscordAttachment {
 	filename: string;
 	size: number;
 	url: string;
+	title?: string | null;
 	description?: string | null;
+	content_type?: string | null;
+	width?: number | null;
+	height?: number | null;
+	duration_secs?: number | null;
+	waveform?: string | null;
+	/** A tiny blurred version, as a thumbhash. */
+	placeholder?: string | null;
+	flags?: number;
+}
+
+interface DiscordPollMedia {
+	text?: string;
+	emoji?: {id?: string | null; name?: string | null; animated?: boolean} | null;
+}
+
+export interface DiscordPoll {
+	question: DiscordPollMedia;
+	answers: Array<{answer_id?: number; poll_media: DiscordPollMedia}>;
+	expiry?: string | null;
+	allow_multiselect?: boolean;
+	results?: {is_finalized?: boolean};
+}
+
+export interface DiscordReactionEvent {
+	user_id: string;
+	message_id: string;
+	member?: DiscordMember;
+	emoji: {id?: string | null; name?: string | null; animated?: boolean};
+}
+
+export interface DiscordVoteEvent {
+	user_id: string;
+	message_id: string;
+	answer_id: number;
 }
 
 export interface DiscordMessage {
@@ -95,6 +130,7 @@ export interface DiscordMessage {
 	mentions?: Array<DiscordUser & {member?: {nick?: string | null}}>;
 	attachments?: Array<DiscordAttachment>;
 	embeds?: Array<DiscordEmbed>;
+	poll?: DiscordPoll | null;
 	sticker_items?: Array<{id: string; name: string; format_type: number}>;
 	message_reference?: {type?: number; message_id?: string};
 	referenced_message?: DiscordMessage | null;

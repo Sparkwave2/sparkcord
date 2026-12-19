@@ -9,6 +9,8 @@ import type {GuildID} from '@app/api/BrandedTypes';
 type Listener = (guildId: GuildID, event: string, data: unknown) => void;
 type Rewriter = <T>(messages: Array<T>) => Promise<Array<T>>;
 
+type People = (userIds: Array<string>) => Promise<Map<string, {name: string; username: string}>>;
+
 const WATCHED = new Set([
 	'MESSAGE_CREATE',
 	'MESSAGE_UPDATE',
@@ -21,6 +23,7 @@ const WATCHED = new Set([
 
 let listener: Listener | null = null;
 let rewriter: Rewriter | null = null;
+let people: People | null = null;
 let ownsWebhook: (webhookId: string) => boolean = () => false;
 
 export function setBridgeListener(next: Listener | null, nextRewriter: Rewriter | null = null): void {
@@ -30,6 +33,16 @@ export function setBridgeListener(next: Listener | null, nextRewriter: Rewriter 
 
 export function setBridgeWebhooks(check: (webhookId: string) => boolean): void {
 	ownsWebhook = check;
+}
+
+export function setBridgePeople(next: People | null): void {
+	people = next;
+}
+
+/** Who these ids are on Discord, for reactions and votes copied from there. */
+export async function findDiscordPeople(userIds: Array<string>): ReturnType<People> {
+	if (!people || userIds.length === 0) return new Map();
+	return people(userIds).catch(() => new Map());
 }
 
 /** Messages copied from Discord keep Discord's emojis, which this server doesn't know. */

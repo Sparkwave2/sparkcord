@@ -14,6 +14,7 @@ import type {ThreadViewer} from '@app/api/experiment/ChannelThreadsGate';
 import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
 import type {ISnowflakeService} from '@app/api/infrastructure/ISnowflakeService';
 import {Logger} from '@app/api/Logger';
+import type {Channel} from '@app/api/models/Channel';
 import type {Message} from '@app/api/models/Message';
 import type {WorkerTaskName} from '@app/api/worker/WorkerLaneConfig';
 import {MessageReferenceTypes, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
@@ -117,8 +118,23 @@ export class MessagePollService {
 		if (!message) throw new UnknownMessageError();
 		if (!message.poll) throw new NotAPollMessageError();
 		if (message.authorId !== userId) throw new CannotEndOtherUsersPollError();
+		return {message: await this.closePoll(channel, message), authChannel};
+	}
+
+	/** Sparkcord: ends a poll copied from Discord, when it was ended early there. */
+	async endCopiedPoll(channelId: ChannelID, messageId: MessageID): Promise<void> {
+		const channel = await this.deps.channelRepository.channelData.findUnique(channelId);
+		const message = channel ? await this.deps.channelRepository.messages.getMessage(channelId, messageId) : null;
+		if (!channel || !message?.poll) return;
+		await this.closePoll(channel, message).catch((error) => {
+			if (!(error instanceof PollExpiredError)) throw error;
+		});
+	}
+
+	private async closePoll(channel: Channel, message: Message): Promise<Message> {
+		const messageId = message.id;
 		const now = new Date();
-		const previousExpiry = message.poll.expiry;
+		const previousExpiry = message.poll?.expiry;
 		if (previousExpiry && previousExpiry.getTime() <= now.getTime()) throw new PollExpiredError();
 		const state = await this.deps.channelRepository.polls.getFinalState(channel.id, messageId);
 		if (state.finalized) throw new PollExpiredError();
@@ -138,7 +154,7 @@ export class MessagePollService {
 		}
 		await this.enqueueFinalize(channel.id, messageId, expiry, new Date(now.getTime() + POLL_FINALIZE_GRACE_MS));
 		await dispatchMessageUpdateBroadcast({gatewayService: this.deps.gatewayService, channel, message: updated});
-		return {message: updated, authChannel};
+		return updated;
 	}
 
 	async enqueueFinalize(channelId: ChannelID, messageId: MessageID, expiresAt: Date, runAt?: Date): Promise<void> {

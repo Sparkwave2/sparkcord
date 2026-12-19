@@ -15,7 +15,7 @@ import {Logger} from '@app/api/Logger';
 
 const API = 'https://discord.com/api/v10';
 
-const Intents = {GUILDS: 1 << 0, MEMBERS: 1 << 1, EMOJIS: 1 << 3, PRESENCES: 1 << 8, MESSAGES: 1 << 9, CONTENT: 1 << 15};
+const Intents = {GUILDS: 1 << 0, MEMBERS: 1 << 1, EMOJIS: 1 << 3, PRESENCES: 1 << 8, MESSAGES: 1 << 9, REACTIONS: 1 << 10, CONTENT: 1 << 15, POLLS: 1 << 24};
 /** Application flags: each intent has one for verified and one for small bots. */
 const INTENT_FLAGS = {
 	presences: (1 << 12) | (1 << 13),
@@ -254,7 +254,7 @@ export class DiscordConnection {
 	}
 
 	private identify(): void {
-		let intents = Intents.GUILDS | Intents.EMOJIS | Intents.MESSAGES;
+		let intents = Intents.GUILDS | Intents.EMOJIS | Intents.MESSAGES | Intents.REACTIONS | Intents.POLLS;
 		if (!this.missing.includes('content')) intents |= Intents.CONTENT;
 		if (!this.missing.includes('members')) intents |= Intents.MEMBERS;
 		if (!this.missing.includes('presences')) intents |= Intents.PRESENCES;

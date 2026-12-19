@@ -17,6 +17,7 @@ import {RateLimitConfigs} from '@app/api/RateLimitConfig';
 import type {HonoApp, HonoEnv} from '@app/api/types/HonoEnv';
 import {Validator} from '@app/api/Validator';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {UnknownMessageError} from '@fluxer/errors/src/domains/channel/UnknownMessageError';
 import {ChannelCreateRequest} from '@fluxer/schema/src/domains/channel/ChannelRequestSchemas';
 import {GuildIdParam} from '@fluxer/schema/src/domains/common/CommonParamSchemas';
 import {SnowflakeType} from '@fluxer/schema/src/primitives/SchemaPrimitives';
@@ -488,9 +489,44 @@ export function DiscordBridgeController(app: HonoApp) {
 		async (ctx) => {
 			const {emoji} = ctx.req.valid('param');
 			const [id, gif] = emoji.split('.');
-			const url = `https://cdn.discordapp.com/emojis/${id}.${gif ? 'gif' : 'webp'}?size=96&quality=lossless`;
+			// Discord has newer animated emojis only as WebP, not as GIF.
+			const url = `https://cdn.discordapp.com/emojis/${id}.webp?size=96&quality=lossless${gif ? '&animated=true' : ''}`;
 			ctx.header('Cache-Control', 'public, max-age=86400');
 			return ctx.redirect(getMediaService().getExternalMediaProxyURL(url), 302);
+		},
+	);
+
+	// Files that stayed on Discord: an address that keeps working, where Discord's own links
+	// stop after a day. Like other attachments, they load without signing in.
+	app.get(
+		'/sparkcord/discord-files/:message_id/:file_id/:filename',
+		RateLimitMiddleware(RateLimitConfigs.SPARKCORD_BRIDGE_FILES),
+		Validator(
+			'param',
+			z.object({
+				message_id: z.string().regex(/^\d{1,20}$/),
+				file_id: z.string().regex(/^\d{1,20}$/),
+				filename: z.string().max(1024),
+			}),
+		),
+		OpenAPI({
+			operationId: 'get_discord_file',
+			summary: 'Show a file from Discord',
+			responseSchema: null,
+			statusCode: 302,
+			security: [],
+			tags,
+			description: 'Sends a file of a message copied from Discord, which is kept on Discord.',
+		}),
+		async (ctx) => {
+			const {message_id, file_id} = ctx.req.valid('param');
+			const file = await discordBridge.fileLink(message_id, file_id);
+			if (!file) throw new UnknownMessageError();
+			const target = new URL(getMediaService().getExternalMediaProxyURL(file.url));
+			// Size and format asked for by the app.
+			for (const [name, value] of new URL(ctx.req.url).searchParams) target.searchParams.set(name, value);
+			ctx.header('Cache-Control', 'private, max-age=1800');
+			return ctx.redirect(target.toString(), 302);
 		},
 	);
 

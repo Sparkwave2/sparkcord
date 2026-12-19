@@ -4,6 +4,7 @@ import i18n from '@app/app/I18n';
 import {useShouldAnimate} from '@app/features/app/hooks/useShouldAnimate';
 import Channels from '@app/features/channel/state/Channels';
 import type {UnicodeEmoji} from '@app/features/emoji/types/EmojiTypes';
+import {discordEmojiURL} from '@app/features/discord_bridge/DiscordEmojiUrl';
 import {buildCustomEmojiURL} from '@app/features/expressions/utils/CustomEmojiImageUrl';
 import * as EmojiUtils from '@app/features/expressions/utils/EmojiUtils';
 import {getSkinTonedSurrogate} from '@app/features/expressions/utils/SkinToneUtils';
@@ -26,6 +27,8 @@ export interface ReactionEmoji {
 	name: string;
 	animated?: boolean;
 	url?: string | null;
+	/** Sparkcord: one of Discord's emojis, from a linked channel. */
+	discord?: boolean;
 }
 
 export function getReactionTooltip(message: Message, emoji: ReactionEmoji) {
@@ -109,5 +112,6 @@ export function useEmojiURL({
 	if (emoji.id == null) {
 		return EmojiUtils.getEmojiURL(UnicodeEmojis.normalizeEmojiNameToSurrogate(emoji.name));
 	}
+	if (emoji.discord) return discordEmojiURL(emoji.id, emoji.animated === true && shouldAnimate);
 	return buildCustomEmojiURL({id: emoji.id, animated: emoji.animated === true && shouldAnimate, size});
 }

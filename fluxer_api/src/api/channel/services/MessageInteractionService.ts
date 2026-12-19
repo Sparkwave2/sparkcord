@@ -92,6 +92,11 @@ export class MessageInteractionService {
 		);
 	}
 
+	/** Sparkcord: see PollVoteService.setDiscordVote. */
+	setDiscordVote(params: Parameters<PollVoteService['setDiscordVote']>[0]): Promise<void> {
+		return this.pollVoteService.setDiscordVote(params);
+	}
+
 	async startTyping({
 		userId,
 		channelId,

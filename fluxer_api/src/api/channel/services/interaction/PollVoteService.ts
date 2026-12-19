@@ -162,6 +162,54 @@ export class PollVoteService {
 		});
 	}
 
+	/** Sparkcord: one vote cast or taken back on Discord, on a poll the bridge copied. */
+	async setDiscordVote({
+		channelId,
+		messageId,
+		userId,
+		answerId,
+		voted,
+	}: {
+		channelId: ChannelID;
+		messageId: MessageID;
+		userId: UserID;
+		answerId: number;
+		voted: boolean;
+	}): Promise<void> {
+		const channel = await this.channelRepository.channelData.findUnique(channelId);
+		if (!channel) return;
+		const poll = await this.loadPoll(channel, messageId);
+		if (!(poll.answers ?? []).some((answer) => answer.answer_id === answerId)) return;
+		if (!(await this.isPollOpen(channel, messageId, poll))) return;
+		const polls = this.channelRepository.polls;
+		const changed = await withReactionWriteLock({
+			cacheService: this.cacheService,
+			lockKey: `poll-vote:${messageId}:${userId}`,
+			recountKey: polls.recountKey(channelId, messageId),
+			markForRecount: () => polls.markForRecount(channelId, messageId),
+			run: async () => {
+				const [current] = await polls.getUserVotes(channelId, messageId, userId, [answerId]);
+				if (Boolean(current) === voted) return false;
+				if (current) await polls.removeVote(channelId, messageId, userId, current);
+				else await polls.addVote(channelId, messageId, userId, answerId, voteRowTtlSeconds(poll));
+				return true;
+			},
+		});
+		if (!changed) return;
+		const event = voted ? 'MESSAGE_POLL_VOTE_ADD' : 'MESSAGE_POLL_VOTE_REMOVE';
+		const kind = voteEventKind(poll);
+		if (kind === 'public') {
+			await this.dispatchVoteChange({channel, messageId, userId, change: {event, answerId}});
+		} else {
+			await this.dispatchAnonymousVoteChange({
+				channel,
+				messageId,
+				event,
+				answerId: kind === 'anonymous' ? answerId : null,
+			});
+		}
+	}
+
 	async removeOpenVotes(userId: UserID, guildId: GuildID | null): Promise<number> {
 		const indexed = await this.channelRepository.polls.listIndexedVotes(userId);
 		let removed = 0;

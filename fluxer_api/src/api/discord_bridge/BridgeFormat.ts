@@ -5,11 +5,13 @@
 // looked up by name there, or written out.
 
 import {createHash} from 'node:crypto';
+import {MAX_POLL_DURATION_HOURS} from '@fluxer/constants/src/LimitConstants';
 import type {
 	DiscordEmbed,
 	DiscordGuild,
 	DiscordMember,
 	DiscordMessage,
+	DiscordPoll,
 	DiscordUser,
 } from '@app/api/discord_bridge/DiscordTypes';
 
@@ -17,6 +19,27 @@ export const DISCORD_MAX_CONTENT = 2000;
 export const SPARKCORD_MAX_CONTENT = 4000;
 const CUSTOM_EMOJI = /<(a?):(\w{1,32}):(\d{1,20})>/g;
 const CDN = 'https://cdn.discordapp.com';
+
+interface PollMedia {
+	text: string;
+	emoji?: {id?: string | null; name?: string | null} | null;
+}
+
+/** A poll as Sparkcord sends it out, with an end, and as it is made, with a length in hours. */
+export interface SparkcordPoll {
+	question: {text: string};
+	answers: ReadonlyArray<{poll_media: PollMedia}>;
+	expiry?: string | null;
+	allow_multiselect?: boolean;
+}
+
+export interface NewPoll {
+	question: {text: string};
+	answers: Array<{poll_media: PollMedia}>;
+	duration: number;
+	allow_multiselect: boolean;
+	layout_type: 1;
+}
 
 export interface SparkcordMessage {
 	id: string;
@@ -30,6 +53,7 @@ export interface SparkcordMessage {
 	mention_channels?: ReadonlyArray<{id: string; name: string}>;
 	attachments?: ReadonlyArray<{id: string; filename: string; size: number; url?: string | null}>;
 	stickers?: ReadonlyArray<{id?: string; name: string; animated?: boolean}> | null;
+	poll?: SparkcordPoll | null;
 	referenced_message?: SparkcordMessage | null;
 	message_snapshots?: ReadonlyArray<{content?: string | null; attachments?: ReadonlyArray<{url?: string | null}> | null}> | null;
 }
@@ -123,9 +147,8 @@ export function discordToSparkcord(message: DiscordMessage, context: DiscordCont
 	if (content) parts.push(discordText(gifLinks(content, message.embeds ?? []), message, context));
 	for (const snapshot of message.message_snapshots ?? []) {
 		const forwarded = discordText(snapshot.message.content ?? '', snapshot.message, context);
-		const files = (snapshot.message.attachments ?? []).map((file) => file.url);
-		const quoted = [forwarded, ...files].filter(Boolean).join('\n').replaceAll('\n', '\n> ');
-		parts.push(`> *Forwarded*\n> ${quoted}`);
+		// Its files are shown below, as this message's own.
+		parts.push(['> *Forwarded*', ...(forwarded ? forwarded.split('\n') : [])].join('\n> '));
 	}
 	for (const sticker of message.sticker_items ?? []) {
 		// 3 is Lottie, an animation format browsers don't show. 4 is a GIF.
@@ -260,6 +283,51 @@ export function sparkcordToDiscord(
 	}
 	parts.push(...pictures);
 	return {content: parts.join('\n').trim(), mentionedUsers: [...mentionedUsers]};
+}
+
+// ---- Polls ----
+
+const DISCORD_POLL_LIMITS = {question: 300, answer: 55, answers: 10};
+
+function hoursLeft(expiry: string | null | undefined, now: number): number {
+	const left = expiry ? Math.round((Date.parse(expiry) - now) / 3_600_000) : MAX_POLL_DURATION_HOURS;
+	return Math.min(MAX_POLL_DURATION_HOURS, Math.max(1, left || 1));
+}
+
+/** Custom emojis in answers are kept when `findEmoji` knows them on the other side. */
+export function convertPoll(
+	poll: DiscordPoll | SparkcordPoll,
+	findEmoji: (name: string) => string | null,
+	now = Date.now(),
+): NewPoll {
+	const emojiFor = (emoji: PollMedia['emoji']): PollMedia['emoji'] => {
+		if (!emoji?.name) return undefined;
+		if (!emoji.id) return {name: emoji.name};
+		const id = findEmoji(emoji.name);
+		return id ? {id, name: emoji.name} : undefined;
+	};
+	return {
+		question: {text: truncate(poll.question.text || '?', DISCORD_POLL_LIMITS.question)},
+		answers: poll.answers.slice(0, DISCORD_POLL_LIMITS.answers).map(({poll_media: {text, emoji}}) => ({
+			poll_media: {
+				// Discord allows answers of only an emoji.
+				text: truncate(text || emoji?.name || '?', DISCORD_POLL_LIMITS.answer),
+				emoji: emojiFor(emoji),
+			},
+		})),
+		duration: hoursLeft(poll.expiry, now),
+		allow_multiselect: poll.allow_multiselect ?? false,
+		layout_type: 1,
+	};
+}
+
+/** For where a real poll can't be made. */
+export function pollAsText(poll: DiscordPoll | SparkcordPoll): string {
+	const answers = poll.answers.map(({poll_media: {text, emoji}}, index) => {
+		const picture = emoji?.name ? (emoji.id ? `:${emoji.name}: ` : `${emoji.name} `) : '';
+		return `${index + 1}. ${picture}${text ?? ''}`.trimEnd();
+	});
+	return [`📊 **${poll.question.text ?? ''}**`, ...answers].join('\n');
 }
 
 // ---- Who can see a Discord channel ----

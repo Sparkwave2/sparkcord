@@ -4,10 +4,8 @@
 // servers its bot is in: what is said in one shows up in the other, with the sender's name
 // and picture. Runs inside the API, so it works whenever the server does.
 
-import {Readable} from 'node:stream';
 import {
 	createChannelID,
-	createEmojiID,
 	createGuildID,
 	createMessageID,
 	createUserID,
@@ -18,51 +16,82 @@ import {
 import {Config} from '@app/api/Config';
 import {makeAttachmentCdnKey} from '@app/api/channel/services/message/MessageHelpers';
 import {
+	type BridgeFiles,
+	describeFiles,
+	discordFiles,
+	linkLifetimeSeconds,
+	withFiles,
+	withForwardedFiles,
+} from '@app/api/discord_bridge/BridgeFiles';
+import {
 	contentHash,
+	convertPoll,
 	DISCORD_MAX_CONTENT,
 	discordAvatarUrl,
 	discordEmbeds,
 	discordToSparkcord,
 	discordUserName,
+	pollAsText,
 	type SparkcordMessage,
 	sparkcordToDiscord,
 	sparkcordUserName,
 	splitContent,
+	truncate,
 	webhookName,
 } from '@app/api/discord_bridge/BridgeFormat';
 import {
+	addDiscordReaction,
+	hasSparkcordReaction,
+	removeDiscordReactions,
+} from '@app/api/discord_bridge/BridgeReactions';
+import {
 	type BridgeConfig,
 	type BridgeLink,
+	botMessages,
 	deleteConfig,
 	deleteMirror,
+	discordEmojis,
+	discordPeople,
+	filesOf,
+	forgetMessage,
 	loadConfigs,
+	markBotMessage,
 	mirrorOfDiscord,
 	mirrorOfSparkcord,
 	saveConfig,
+	savedLink,
+	saveFiles,
+	saveLink,
 	saveMirror,
-	botMessages,
-	markBotMessage,
+	savePerson,
 } from '@app/api/discord_bridge/BridgeStore';
-import {setBridgeListener, setBridgeWebhooks} from '@app/api/discord_bridge/BridgeTap';
+import {setBridgeListener, setBridgePeople, setBridgeWebhooks} from '@app/api/discord_bridge/BridgeTap';
 import {DiscordApiError, DiscordConnection, discordRequest} from '@app/api/discord_bridge/DiscordConnection';
-import type {DiscordAttachment, DiscordGuild, DiscordMessage} from '@app/api/discord_bridge/DiscordTypes';
+import type {
+	DiscordAttachment,
+	DiscordGuild,
+	DiscordMessage,
+	DiscordReactionEvent,
+	DiscordVoteEvent,
+} from '@app/api/discord_bridge/DiscordTypes';
 import {Logger} from '@app/api/Logger';
 import {createRequestCache} from '@app/api/middleware/RequestCacheMiddleware';
 import {getMediaService, getSnowflakeService} from '@app/api/middleware/ServiceRegistry';
-import {type WebhookExecuteMessageData, WebhookService} from '@app/api/webhook/WebhookService';
+import {WebhookService} from '@app/api/webhook/WebhookService';
 import {getWorkerDependencies} from '@app/api/worker/WorkerContext';
-import {DELETED_USER_ID} from '@fluxer/constants/src/UserConstants';
+import {snowflakeToDate} from '@fluxer/snowflake/src/Snowflake';
+import {NotAPollMessageError} from '@fluxer/errors/src/domains/channel/NotAPollMessageError';
+import {UnknownMessageError} from '@fluxer/errors/src/domains/channel/UnknownMessageError';
 import {UnknownWebhookError} from '@fluxer/errors/src/domains/webhook/UnknownWebhookError';
 import {WebhookMessageRequest} from '@fluxer/schema/src/domains/webhook/WebhookRequestSchemas';
 
 /** Discord's limit for what a webhook may upload in one message. */
 const DISCORD_MAX_UPLOAD = 10 * 1024 * 1024;
-const SPARKCORD_MAX_UPLOAD = 25 * 1024 * 1024;
-const DISCORD_FILE_HOSTS = new Set(['cdn.discordapp.com', 'media.discordapp.net']);
 /** Ordinary messages, replies and command answers. Not joins, pins, boosts and the like. */
 const DISCORD_MIRRORED_TYPES = new Set([0, 19, 20, 23]);
 const SPARKCORD_MIRRORED_TYPES = new Set([0, 19]);
 const UNKNOWN_DISCORD_WEBHOOK = 10015;
+const UNKNOWN_DISCORD_EMOJI = 10014;
 
 interface ActiveLink {
 	config: BridgeConfig;
@@ -70,6 +99,20 @@ interface ActiveLink {
 	/** One message at a time, so order is kept and an edit can't overtake its message. */
 	queue: Promise<void>;
 	error: string | null;
+}
+
+/** The parts of a message going out or being read that the bridge looks at. */
+interface ReadMessage {
+	id?: string;
+	channel_id?: string;
+	webhook_id?: string;
+	content?: string | null;
+	author?: {bot?: boolean};
+	attachments?: Array<unknown>;
+	reactions?: Array<{emoji: {id?: string | null; discord?: boolean}}>;
+	referenced_message?: ReadMessage | null;
+	message_reference?: {message_id?: string | null} | null;
+	message_snapshots?: Array<{content?: string | null; attachments?: Array<unknown> | null}> | null;
 }
 
 class DiscordBridge {
@@ -107,9 +150,10 @@ class DiscordBridge {
 			},
 		);
 		setBridgeWebhooks((id) => this.isBridgeWebhook(id));
+		setBridgePeople(discordPeople);
 		setBridgeListener(
 			(guildId, event, data) => this.handleSparkcord(guildId, event, data),
-			(messages) => this.markAuthors(messages),
+			(messages) => this.rewrite(messages),
 		);
 		for (const config of await loadConfigs()) this.activate(config);
 		Logger.info({communities: this.configs.size}, '[bridge] Discord bridge started');
@@ -117,6 +161,7 @@ class DiscordBridge {
 
 	stop(): void {
 		setBridgeListener(null);
+		setBridgePeople(null);
 		setBridgeWebhooks(() => false);
 		for (const connection of this.connections.values()) connection.stop();
 		this.connections.clear();
@@ -284,10 +329,76 @@ class DiscordBridge {
 						for (const id of data.ids ?? []) await this.deleteOnSparkcord(link, id);
 					});
 					break;
+				// The bot's own reactions stand for people on Sparkcord, who are already here.
+				case 'MESSAGE_REACTION_ADD':
+					if (data.user_id !== config.botId) this.enqueue(active, () => this.reactOnSparkcord(active, data));
+					break;
+				case 'MESSAGE_REACTION_REMOVE':
+					this.enqueue(active, () =>
+						this.unreactOnSparkcord(link, data.message_id, {userId: data.user_id, emoji: data.emoji}),
+					);
+					break;
+				case 'MESSAGE_REACTION_REMOVE_EMOJI':
+					this.enqueue(active, () => this.unreactOnSparkcord(link, data.message_id, {emoji: data.emoji}));
+					break;
+				case 'MESSAGE_REACTION_REMOVE_ALL':
+					this.enqueue(active, () => this.unreactOnSparkcord(link, data.message_id, {}));
+					break;
+				case 'MESSAGE_POLL_VOTE_ADD':
+				case 'MESSAGE_POLL_VOTE_REMOVE':
+					this.enqueue(active, () => this.voteOnSparkcord(active, data, type === 'MESSAGE_POLL_VOTE_ADD'));
+					break;
 				case 'CHANNEL_DELETE':
 					this.unlinkDeleted(config.guildId, link.channelId);
 			}
 		}
+	}
+
+	private async reactOnSparkcord(active: ActiveLink, event: DiscordReactionEvent): Promise<void> {
+		const mirror = await mirrorOfDiscord(active.link.channelId, event.message_id);
+		if (!mirror) return;
+		await addDiscordReaction({
+			guildId: createGuildID(BigInt(active.config.guildId)),
+			channelId: active.link.channelId,
+			messageId: mirror.ids[0]!,
+			event,
+			person: this.discordPerson(active, event.user_id, event.member),
+		});
+	}
+
+	private async unreactOnSparkcord(
+		link: BridgeLink,
+		discordMessageId: string,
+		which: {userId?: string; emoji?: DiscordReactionEvent['emoji']},
+	): Promise<void> {
+		const mirror = await mirrorOfDiscord(link.channelId, discordMessageId);
+		if (!mirror) return;
+		await removeDiscordReactions({channelId: link.channelId, messageId: mirror.ids[0]!, ...which});
+	}
+
+	/** Votes on either side's poll that were cast on Discord. Discord has no way to send it ours. */
+	private async voteOnSparkcord(active: ActiveLink, event: DiscordVoteEvent, voted: boolean): Promise<void> {
+		const {link} = active;
+		const mirror = await mirrorOfDiscord(link.channelId, event.message_id);
+		if (!mirror) return;
+		if (voted) await savePerson(event.user_id, this.discordPerson(active, event.user_id));
+		await getWorkerDependencies()
+			.channelService.interactions.setDiscordVote({
+				channelId: createChannelID(BigInt(link.channelId)),
+				messageId: createMessageID(BigInt(mirror.ids[0]!)),
+				userId: createUserID(BigInt(event.user_id)),
+				answerId: event.answer_id,
+				voted,
+			})
+			.catch((error) => {
+				// Shown as text here, because polls are off, or deleted.
+				if (!(error instanceof NotAPollMessageError || error instanceof UnknownMessageError)) throw error;
+			});
+	}
+
+	private discordPerson(active: ActiveLink, userId: string, member?: DiscordReactionEvent['member']) {
+		const known = member ?? this.discordGuild(active)?.members.get(userId);
+		return {name: discordUserName(known?.user, known?.nick), username: known?.user.username ?? 'unknown'};
 	}
 
 	private discordGuild({config, link}: ActiveLink): DiscordGuild | undefined {
@@ -310,8 +421,18 @@ class DiscordBridge {
 		};
 	}
 
-	/** Bridge webhook ids, and the ones sending a bot's message right now. */
-	private readonly sendingAsBot = new Set<string>();
+	/**
+	 * What each bridge webhook is sending right now. The message goes out to everyone before
+	 * its id is known here, so it can't be looked up yet.
+	 */
+	private readonly sending = new Map<string, {isBot: boolean; files: BridgeFiles | null; since: number}>();
+
+	private beingSent(message: ReadMessage) {
+		const current = message.webhook_id ? this.sending.get(message.webhook_id) : undefined;
+		if (!current || !message.id) return null;
+		// Older messages of the same webhook can be read meanwhile.
+		return snowflakeToDate(BigInt(message.id)).getTime() >= current.since ? current : null;
+	}
 
 	private isBridgeWebhook(id: unknown): id is string {
 		if (typeof id !== 'string') return false;
@@ -319,31 +440,68 @@ class DiscordBridge {
 		return false;
 	}
 
-	/** Copies of what people wrote on Discord aren't shown as bots; Discord's bots stay bots. */
-	private async markAuthors<T>(messages: Array<T>): Promise<Array<T>> {
-		type Shape = {id?: string; webhook_id?: string; author?: {bot?: boolean}; referenced_message?: Shape | null};
-		const copies = (messages as Array<Shape>).flatMap((message) => [message, message?.referenced_message ?? null]);
-		const ids = copies.filter((copy) => copy?.id && this.isBridgeWebhook(copy.webhook_id)).map((copy) => copy!.id!);
-		if (ids.length === 0) return messages;
-		const bots = await botMessages(ids);
-		const fix = (copy: Shape | null | undefined): Shape | null | undefined => {
-			if (!copy?.id || !copy.author || !this.isBridgeWebhook(copy.webhook_id)) return copy;
-			const bot = bots.has(copy.id) || this.sendingAsBot.has(copy.webhook_id!);
-			return {...copy, author: {...copy.author, bot: bot || undefined}};
+	/**
+	 * Messages about to be read. Copies of what people wrote on Discord aren't shown as bots
+	 * (Discord's bots are), get the files that stayed on Discord, and reactions with Discord's
+	 * emojis are marked so the app knows where the picture is.
+	 */
+	private async rewrite<T>(messages: Array<T>): Promise<Array<T>> {
+		const all = (messages as Array<ReadMessage>).flatMap((message) =>
+			message?.referenced_message ? [message, message.referenced_message] : message ? [message] : [],
+		);
+		const forwarded = (message: ReadMessage) =>
+			message.message_snapshots?.length ? (message.message_reference?.message_id ?? null) : null;
+		const copies = all.flatMap((message) => (message.id && message.webhook_id ? [message.id] : []));
+		const bridged = all.flatMap((message) => (message.id && this.isBridgeWebhook(message.webhook_id) ? [message.id] : []));
+		const emojiIds = all.flatMap((message) =>
+			message.channel_id && this.bySparkcord.has(message.channel_id)
+				? (message.reactions ?? []).flatMap(({emoji}) => (emoji.id ? [emoji.id] : []))
+				: [],
+		);
+		const sources = all.flatMap((message) => forwarded(message) ?? []);
+		if (copies.length === 0 && emojiIds.length === 0 && sources.length === 0) return messages;
+		const [bots, files, emojis] = await Promise.all([
+			botMessages(bridged),
+			filesOf([...new Set([...copies, ...sources])]),
+			discordEmojis([...new Set(emojiIds)]),
+		]);
+		const base = Config.endpoints.apiPublic;
+		const fix = (original: ReadMessage): ReadMessage => {
+			let message = original;
+			const sending = this.beingSent(message);
+			const own = message.webhook_id ? (files.get(message.id ?? '') ?? sending?.files) : null;
+			// Without the bot there is nobody to ask Discord for the files.
+			if (own && this.configs.has(own.guildId)) message = withFiles(message, message.id!, own, base);
+			const source = files.get(forwarded(message) ?? '');
+			if (source && this.configs.has(source.guildId)) message = withForwardedFiles(message, source, base);
+			if (message.author && this.isBridgeWebhook(message.webhook_id)) {
+				const bot = bots.has(message.id ?? '') || sending?.isBot;
+				message = {...message, author: {...message.author, bot: bot || undefined}};
+			}
+			if (emojis.size > 0 && message.reactions) {
+				message = {
+					...message,
+					reactions: message.reactions.map((reaction) =>
+						reaction.emoji.id && emojis.has(reaction.emoji.id)
+							? {...reaction, emoji: {...reaction.emoji, discord: true}}
+							: reaction,
+					),
+				};
+			}
+			return message.referenced_message ? {...message, referenced_message: fix(message.referenced_message)} : message;
 		};
-		return (messages as Array<Shape>).map((message) => {
-			const fixed = fix(message);
-			return (fixed?.referenced_message ? {...fixed, referenced_message: fix(fixed.referenced_message)} : fixed) as T;
-		});
+		return (messages as Array<ReadMessage>).map((message) => (message ? fix(message) : message) as T);
 	}
 
 	private async copyToSparkcord(active: ActiveLink, message: DiscordMessage): Promise<void> {
 		const {link} = active;
 		const {content: text, embeds, replyTo} = await this.convertFromDiscord(active, message);
-		const {attachments, leftOver} = await this.takeFiles(link, message.attachments ?? []);
-		const content = [text, ...leftOver].filter(Boolean).join('\n');
-		if (!content && attachments.length === 0 && embeds.length === 0) return;
-		const send = (body: {content: string; embeds?: unknown; message_reference?: unknown}, files: typeof attachments) => {
+		const attachments = discordFiles(message);
+		const files = attachments.length > 0 ? this.describe(active, message, attachments) : null;
+		const content = text || files?.placeholder || '';
+		const poll = message.poll ? await this.pollForSparkcord(active, message.poll) : null;
+		if (!content && embeds.length === 0 && !poll) return;
+		const send = (body: {content: string; embeds?: unknown; message_reference?: unknown; poll?: unknown}) => {
 			const {attachments: _none, ...data} = WebhookMessageRequest.parse({...body, content: body.content || undefined});
 			return this.webhooks.executeWebhook({
 				webhookId: createWebhookID(BigInt(link.webhookId)),
@@ -351,7 +509,6 @@ class DiscordBridge {
 				requestCache: createRequestCache(),
 				data: {
 					...data,
-					attachments: files.length > 0 ? files : undefined,
 					username: discordUserName(message.author, message.member?.nick),
 					avatar_url: discordAvatarUrl(message.author, link.discordGuildId, message.member?.avatar),
 				},
@@ -360,25 +517,25 @@ class DiscordBridge {
 		let sent: {id: bigint};
 		// Messages of a link go out one at a time, so this covers just this one.
 		const isBot = Boolean(message.author?.bot);
-		if (isBot) this.sendingAsBot.add(link.webhookId);
+		this.sending.set(link.webhookId, {isBot, files, since: Date.now() - 1000});
 		try {
-			sent = await send(
-				{
-					content,
-					embeds: embeds.length > 0 ? embeds : undefined,
-					message_reference: replyTo ? {message_id: replyTo} : undefined,
-				},
-				attachments,
-			);
+			sent = await send({
+				content,
+				embeds: embeds.length > 0 ? embeds : undefined,
+				message_reference: replyTo ? {message_id: replyTo} : undefined,
+				poll: poll ?? undefined,
+			});
+			if (files) await this.keepFiles(sent.id.toString(), files, attachments);
 		} catch (error) {
-			const plain = [text, ...(message.attachments ?? []).map((file) => file.url)].filter(Boolean).join('\n');
-			const hadExtras = embeds.length > 0 || replyTo !== null || attachments.length > 0;
+			const plain = [content, message.poll ? pollAsText(message.poll) : ''].filter(Boolean).join('\n');
+			const hadExtras = embeds.length > 0 || replyTo !== null || poll !== null;
 			if (error instanceof UnknownWebhookError || !hadExtras || !plain) throw error;
-			// An embed or file Sparkcord doesn't take, or the message replied to is gone here.
+			// An embed Sparkcord doesn't take, polls are off, or the message replied to is gone here.
 			Logger.warn({error, channelId: link.channelId}, '[bridge] sending a message again as plain text');
-			sent = await send({content: plain}, []);
+			sent = await send({content: plain});
+			if (files) await this.keepFiles(sent.id.toString(), files, attachments);
 		} finally {
-			this.sendingAsBot.delete(link.webhookId);
+			this.sending.delete(link.webhookId);
 		}
 		if (isBot) await markBotMessage(sent.id.toString());
 		await saveMirror({
@@ -390,53 +547,55 @@ class DiscordBridge {
 		});
 	}
 
-	/** Copies files over. Ones that are too big, or fail, are linked instead. */
-	private async takeFiles(link: BridgeLink, files: Array<DiscordAttachment>) {
-		if (files.length === 0) return {attachments: [], leftOver: []};
-		const {channelService, userRepository} = getWorkerDependencies();
-		const uploads = channelService.attachments;
-		// Files of a webhook belong to the person who made it, as with any other webhook.
-		const {creatorId} = await this.webhooks.getWebhookByToken({
-			webhookId: createWebhookID(BigInt(link.webhookId)),
-			token: createWebhookToken(link.webhookToken),
-		});
-		const creator = creatorId ? await userRepository.findUnique(creatorId) : null;
-		const owner = creator?.id ?? createUserID(DELETED_USER_ID);
-		const attachments: NonNullable<WebhookExecuteMessageData['attachments']> = [];
-		const leftOver: Array<string> = [];
-		let total = 0;
-		for (const file of files) {
-			const {hostname, protocol} = new URL(file.url);
-			const fits = attachments.length < 10 && total + file.size <= SPARKCORD_MAX_UPLOAD;
-			if (!fits || protocol !== 'https:' || !DISCORD_FILE_HOSTS.has(hostname)) {
-				leftOver.push(file.url);
-				continue;
-			}
-			total += file.size;
-			try {
-				const response = await fetch(file.url, {signal: AbortSignal.timeout(60_000), redirect: 'error'});
-				if (!response.ok) throw new Error(`HTTP ${response.status}`);
-				const bytes = Buffer.from(await response.arrayBuffer());
-				const uploadKey = await uploads.storeFormDataFile({
-					body: Readable.from([bytes]),
-					filename: file.filename,
-					holder: {sender: `discord-bridge:${link.channelId}`, clientIp: '127.0.0.1'},
-				});
-				const index = attachments.length;
-				const [uploaded] = await uploads.uploadFormDataAttachments({
-					userId: owner,
-					channelId: createChannelID(BigInt(link.channelId)),
-					clientIp: '127.0.0.1',
-					files: [{index, uploadKey, size: bytes.length}],
-					attachmentMetadata: [{id: index, filename: file.filename}],
-				});
-				(attachments as Array<unknown>).push({...uploaded, description: file.description ?? undefined});
-			} catch (error) {
-				Logger.warn({error}, '[bridge] could not copy a file from Discord');
-				leftOver.push(file.url);
-			}
+	private describe({config, link}: ActiveLink, message: DiscordMessage, attachments: Array<DiscordAttachment>) {
+		const where = {guildId: config.guildId, discordChannelId: link.discordChannelId, discordMessageId: message.id};
+		return describeFiles(where, attachments);
+	}
+
+	private async pollForSparkcord({config}: ActiveLink, poll: NonNullable<DiscordMessage['poll']>) {
+		const emojis = await getWorkerDependencies().guildRepository.listEmojis(createGuildID(BigInt(config.guildId)));
+		return convertPoll(poll, (name) => emojis.find((emoji) => emoji.name === name)?.id.toString() ?? null);
+	}
+
+	/** Keeps track of a message's files, which stay on Discord, and of their links for now. */
+	private async keepFiles(sparkcordId: string, files: BridgeFiles, attachments: Array<DiscordAttachment>): Promise<void> {
+		await saveFiles(sparkcordId, files);
+		await Promise.all(attachments.map((file) => saveLink(file.id, file.url, linkLifetimeSeconds(file.url))));
+	}
+
+	private readonly linkRequests = new Map<string, Promise<Map<string, string>>>();
+
+	/** Discord's link to a file right now, or null when the file is gone. */
+	async fileLink(sparkcordId: string, fileId: string): Promise<{url: string; contentType: string | null} | null> {
+		const files = (await filesOf([sparkcordId])).get(sparkcordId);
+		const file = files?.files.find((candidate) => candidate.id === fileId);
+		if (!files || !file) return null;
+		const contentType = file.content_type ?? null;
+		const saved = await savedLink(fileId);
+		if (saved) return {url: saved, contentType};
+		// A message with ten pictures asks once, not ten times.
+		const request = this.linkRequests.get(sparkcordId) ?? this.refreshLinks(files);
+		this.linkRequests.set(sparkcordId, request);
+		try {
+			const url = (await request).get(fileId);
+			return url ? {url, contentType} : null;
+		} finally {
+			this.linkRequests.delete(sparkcordId);
 		}
-		return {attachments, leftOver};
+	}
+
+	private async refreshLinks({guildId, discordChannelId, discordMessageId}: BridgeFiles): Promise<Map<string, string>> {
+		const token = this.configs.get(guildId)?.token;
+		if (!token) return new Map();
+		const path = `/channels/${discordChannelId}/messages/${discordMessageId}`;
+		const message = await discordRequest<DiscordMessage>('GET', path, {token}).catch((error) => {
+			// Deleted, or the bot can't see it any more.
+			if (error instanceof DiscordApiError && [403, 404].includes(error.status)) return null;
+			throw error;
+		});
+		const files = message ? discordFiles(message) : [];
+		await Promise.all(files.map((file) => saveLink(file.id, file.url, linkLifetimeSeconds(file.url))));
+		return new Map(files.map((file) => [file.id, file.url]));
 	}
 
 	private async editOnSparkcord(active: ActiveLink, message: DiscordMessage): Promise<void> {
@@ -446,9 +605,28 @@ class DiscordBridge {
 		const mirror = await mirrorOfDiscord(link.channelId, message.id);
 		if (mirror?.from !== 'discord') return;
 		const sparkcordId = mirror.ids[0]!;
-		const {content, embeds} = await this.convertFromDiscord(active, message);
-		const hash = contentHash(content);
-		if ((!content && embeds.length === 0) || (hash === mirror.hash && embeds.length === 0)) return;
+		if (message.poll) {
+			if (message.poll.results?.is_finalized) {
+				await getWorkerDependencies().channelService.messages.polls.endCopiedPoll(
+					createChannelID(BigInt(link.channelId)),
+					createMessageID(BigInt(sparkcordId)),
+				);
+			}
+			return;
+		}
+		const {content: text, embeds} = await this.convertFromDiscord(active, message);
+		const hash = contentHash(text);
+		const before = (await filesOf([sparkcordId])).get(sparkcordId);
+		let files = before;
+		if (before && message.attachments) {
+			// Files can be taken off a message afterwards.
+			const attachments = discordFiles(message);
+			files = this.describe(active, message, attachments);
+			if (attachments.length !== before.files.length) await this.keepFiles(sparkcordId, files, attachments);
+		}
+		const content = text || files?.placeholder || '';
+		const sameFiles = before?.files.length === files?.files.length;
+		if ((!content && embeds.length === 0) || (hash === mirror.hash && sameFiles && embeds.length === 0)) return;
 		const parsed = WebhookMessageRequest.parse({content: content || undefined, embeds});
 		await this.webhooks.editWebhookMessage({
 			webhookId: createWebhookID(BigInt(link.webhookId)),
@@ -467,6 +645,7 @@ class DiscordBridge {
 		const sparkcordId = mirror.ids[0]!;
 		// Forgotten first, so the deletion doesn't come back around.
 		await deleteMirror(link.channelId, [messageId], sparkcordId);
+		await forgetMessage(sparkcordId);
 		await this.webhooks.deleteWebhookMessage({
 			webhookId: createWebhookID(BigInt(link.webhookId)),
 			token: createWebhookToken(link.webhookToken),
@@ -496,6 +675,7 @@ class DiscordBridge {
 				return;
 			case 'MESSAGE_REACTION_ADD':
 			case 'MESSAGE_REACTION_REMOVE':
+				if (data.from_discord) return;
 				this.enqueue(active, () => this.reactOnDiscord(active, data, event === 'MESSAGE_REACTION_ADD'));
 				return;
 			case 'MESSAGE_DELETE_BULK':
@@ -525,23 +705,18 @@ class DiscordBridge {
 		let code: string | null = emoji.name;
 		if (emoji.id) {
 			const same = this.discordGuild(active)?.emojis.find((other) => other.name === emoji.name);
-			code = same ? `${same.name}:${same.id}` : null;
+			const isDiscords = (await discordEmojis([emoji.id])).has(emoji.id);
+			code = same ? `${same.name}:${same.id}` : isDiscords ? `${emoji.name}:${emoji.id}` : null;
 		}
 		if (!code) return;
-		if (!add) {
-			const left = await getWorkerDependencies().channelRepository.messageInteractions.countReactionUsers(
-				createChannelID(BigInt(link.channelId)),
-				createMessageID(BigInt(data.message_id)),
-				emoji.id ? {id: createEmojiID(BigInt(emoji.id))} : {name: emoji.name},
-			);
-			if (left) return;
-		}
+		if (!add && (await hasSparkcordReaction(link.channelId, data.message_id, emoji))) return;
 		await discordRequest(
 			add ? 'PUT' : 'DELETE',
 			`/channels/${link.discordChannelId}/messages/${target}/reactions/${encodeURIComponent(code)}/@me`,
 			{token: config.token},
 		).catch((error) => {
-			if (!(error instanceof DiscordApiError) || error.status !== 404) throw error;
+			const gone = error instanceof DiscordApiError && (error.status === 404 || error.code === UNKNOWN_DISCORD_EMOJI);
+			if (!gone) throw error;
 		});
 	}
 
@@ -557,7 +732,7 @@ class DiscordBridge {
 			replyLink: mirror
 				? `https://discord.com/channels/${link.discordGuildId}/${link.discordChannelId}/${mirror.ids[0]}`
 				: null,
-				media: Config.endpoints.media,
+			media: Config.endpoints.media,
 		});
 	}
 
@@ -585,7 +760,9 @@ class DiscordBridge {
 			} else if (attachment.url) links.push(attachment.url);
 		}
 		const content = [converted.content, ...links].filter(Boolean).join('\n');
-		if (!content && files.length === 0) return;
+		const guildEmojis = this.discordGuild(active)?.emojis ?? [];
+		const {poll} = message;
+		if (!content && files.length === 0 && !poll) return;
 		const {author} = message;
 		const base = {
 			username: webhookName(await this.senderName(active, message)),
@@ -595,14 +772,27 @@ class DiscordBridge {
 				(author.avatar ? `${Config.endpoints.media}/avatars/${author.id}/${author.avatar}.png?size=128` : undefined),
 			allowed_mentions: {parse: [], users: converted.mentionedUsers.slice(0, 100)},
 		};
-		const parts = content ? splitContent(content, DISCORD_MAX_CONTENT) : [''];
+		const parts = content || files.length > 0 ? splitContent(content, DISCORD_MAX_CONTENT) : [];
+		if (files.length > 0 && parts.length === 0) parts.push('');
 		const ids: Array<string> = [];
+		const webhook = `/webhooks/${link.discordWebhookId}/${link.discordWebhookToken}?wait=true`;
 		for (const [index, part] of parts.entries()) {
 			const posted = await discordRequest<{id: string}>(
 				'POST',
-				`/webhooks/${link.discordWebhookId}/${link.discordWebhookToken}?wait=true`,
+				webhook,
 				{body: {...base, content: part || undefined}, files: index === parts.length - 1 ? files : []},
 			);
+			ids.push(posted.id);
+		}
+		if (poll) {
+			// Last, so that reactions and votes on "the" copy are about the poll.
+			const copy = convertPoll(poll, (name) => guildEmojis.find((emoji) => emoji.name === name)?.id ?? null);
+			const post = (body: object) => discordRequest<{id: string}>('POST', webhook, {body: {...base, ...body}});
+			const posted = await post({poll: copy}).catch((error) => {
+				if (!(error instanceof DiscordApiError) || error.status !== 400) throw error;
+				Logger.warn({error}, '[bridge] Discord did not take a poll, sending it as text');
+				return post({content: truncate(pollAsText(poll), DISCORD_MAX_CONTENT)});
+			});
 			ids.push(posted.id);
 		}
 		await saveMirror({
@@ -646,13 +836,15 @@ class DiscordBridge {
 		const parts = splitContent(content, DISCORD_MAX_CONTENT);
 		const path = `/webhooks/${link.discordWebhookId}/${link.discordWebhookToken}/messages`;
 		const kept: Array<string> = [];
-		for (const [index, id] of mirror.ids.entries()) {
+		// A poll comes last, in a message of its own that can't be edited.
+		const texts = message.poll ? mirror.ids.slice(0, -1) : mirror.ids;
+		for (const [index, id] of texts.entries()) {
 			if (index > 0 && index >= parts.length) {
 				await discordRequest('DELETE', `${path}/${id}`);
 				continue;
 			}
 			// If it became longer than the messages it was split into, the last one is cut off.
-			const text = index === mirror.ids.length - 1 ? parts.slice(index).join('\n') : (parts[index] ?? '');
+			const text = index === texts.length - 1 ? parts.slice(index).join('\n') : (parts[index] ?? '');
 			await discordRequest('PATCH', `${path}/${id}`, {
 				body: {
 					content: text.slice(0, DISCORD_MAX_CONTENT),
@@ -661,6 +853,7 @@ class DiscordBridge {
 			});
 			kept.push(id);
 		}
+		if (message.poll) kept.push(mirror.ids.at(-1)!);
 		await saveMirror({
 			channelId: link.channelId,
 			from: 'sparkcord',
@@ -672,6 +865,7 @@ class DiscordBridge {
 
 	private async deleteOnDiscord(link: BridgeLink, messageId: string): Promise<void> {
 		const mirror = await mirrorOfSparkcord(messageId);
+		if (mirror?.from === 'discord') await forgetMessage(messageId);
 		// Removing a copy here doesn't remove what someone wrote on Discord.
 		if (mirror?.from !== 'sparkcord') return;
 		await deleteMirror(link.channelId, mirror.ids, messageId);
