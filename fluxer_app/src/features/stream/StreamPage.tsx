@@ -183,7 +183,7 @@ const StreamPage = observer(function StreamPage() {
 				<MobileBackButton />
 				<WavesIcon size={22} weight="bold" className={styles.headerIcon} />
 				<h1 className={styles.title}>{name}</h1>
-				<span className={styles.topic}>{t`Everyone on this server, right now. Nothing here is saved.`}</span>
+				<span className={styles.topic}>{t`Everyone on this instance, right now. Nothing here is saved.`}</span>
 			</header>
 			<div
 				ref={scrollRef}

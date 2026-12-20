@@ -18052,7 +18052,7 @@ msgid "Everyone on stage goes back to listening and nobody is disconnected."
 msgstr "स्टेज पर मौजूद सभी लोग वापस श्रोता बन जाएँगे और किसी का कनेक्शन नहीं कटेगा।"
 
 #: src/features/stream/StreamPage.tsx
-msgid "Everyone on this server, right now. Nothing here is saved."
+msgid "Everyone on this instance, right now. Nothing here is saved."
 msgstr ""
 
 #. Description of the single community option in the setup wizard.
