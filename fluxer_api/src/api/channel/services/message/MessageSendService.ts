@@ -326,6 +326,20 @@ export class MessageSendService {
 		}
 	}
 
+	private async recordTupperProxy(
+		proxy: ResolvedProxy | null,
+		channelId: ChannelID,
+		messageId: MessageID,
+		user: User,
+	): Promise<void> {
+		if (!proxy) return;
+		await getTupperService()
+			.recordProxiedMessage(getTupperService().snapshotFor(proxy, channelId, messageId, user.id))
+			.catch((error) =>
+				Logger.warn({error, messageId: messageId.toString()}, '[tuppers] failed to record proxied message'),
+			);
+	}
+
 	private async generateMessageId(channel: Channel): Promise<MessageID> {
 		let messageId = createMessageID(await this.deps.snowflakeService.generateForChannel(channel.id));
 		for (let attempt = 0; channel.isThread() && BigInt(messageId) <= BigInt(channel.id) && attempt < 3; attempt++) {
@@ -980,13 +994,7 @@ export class MessageSendService {
 					await recordNonce(messageId);
 					// Sparkcord: the sender's reported high latency, for the opt-in warning mark.
 					await recordMessageLatency(channelId, messageId, data.latency_ms);
-					if (tupperProxy) {
-						await getTupperService()
-							.recordProxiedMessage(getTupperService().snapshotFor(tupperProxy, channelId, messageId, user.id))
-							.catch((error) =>
-								Logger.warn({error, messageId: messageId.toString()}, '[tuppers] failed to record proxied message'),
-							);
-					}
+					await this.recordTupperProxy(tupperProxy, channelId, messageId, user);
 					this.cacheMentionChannels({
 						requestCache,
 						messageId,
@@ -1458,6 +1466,9 @@ export class MessageSendService {
 			embeds: data.embeds,
 			attachments: data.attachments,
 		});
+		// Sparkcord: tuppers work in notes too.
+		const tupperProxy = !user.isBot && !isForwardMessage ? await this.resolveTupperProxy(user, channelId, data) : null;
+		if (tupperProxy) data = {...data, content: tupperProxy.content};
 		return this.deps.operationsHelpers.sendOncePerNonce({
 			userId: user.id,
 			nonce: data.nonce,
@@ -1514,6 +1525,7 @@ export class MessageSendService {
 						channel,
 					});
 					await recordNonce(messageId);
+					await this.recordTupperProxy(tupperProxy, channelId, messageId, user);
 					await dispatchMessageCreateBroadcast({
 						gatewayService: this.deps.gatewayService,
 						channel,
