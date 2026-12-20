@@ -10,6 +10,7 @@ import {
 import MessageReactions from '@app/features/messaging/state/MessageReactions';
 import {mergeAscendingById} from '@app/features/messaging/utils/MessagePaginationUtils';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
+import {restoreTupperSender} from '@app/features/tupper/TupperShared';
 import type {JumpType} from '@fluxer/constants/src/JumpConstants';
 import {JumpTypes} from '@fluxer/constants/src/JumpConstants';
 import {
@@ -67,8 +68,10 @@ interface SeededWindowReconcileOptions {
 type MessageInput = Message | WireMessage;
 type MissingReactionsBehavior = 'empty' | 'preserve';
 
+// Sparkcord: the reply to sending a tupper message names the tupper as its author. Without the
+// sender back, it isn't recognized as the pending message and both are shown.
 function toWireMessage(message: MessageInput): WireMessage {
-	return message instanceof Message ? message.toJSON() : message;
+	return message instanceof Message ? message.toJSON() : restoreTupperSender(message);
 }
 
 function isUploadPlaceholder(message: Message): boolean {
