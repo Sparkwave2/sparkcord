@@ -3349,6 +3349,11 @@ msgstr ""
 msgid "🎯 {goals} daily goals are waiting."
 msgstr ""
 
+#. placeholder {0}: save.lives
+#: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
+msgid "🐈 {0} Lives"
+msgstr ""
+
 #: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
 msgid "🐈 {lives} Lives"
 msgstr ""
@@ -3358,6 +3363,7 @@ msgid "🐈 Your cats grew a little closer."
 msgstr ""
 
 #. placeholder {0}: formatPurrs(purrs)
+#. placeholder {0}: formatPurrs(save.purrs)
 #: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
 msgid "🐾 {0} purrs in total"
 msgstr ""
@@ -8535,6 +8541,10 @@ msgstr "Δεν είναι δυνατή η σύνδεση με τον διακο�
 msgid "Can't reach the sender. They may have closed Sparkcord; this keeps trying."
 msgstr ""
 
+#: src/features/catnip_cafe/CafePage.tsx
+msgid "Can't reach the server to save. Your progress is kept on this device and saved as soon as possible."
+msgstr ""
+
 #. Shown for a linked theme in Settings > Themes when its CSS file exists but cannot be read, for example because it is too large or access was removed. {path} is the full path of the CSS file.
 #: src/features/theme_settings/utils/LinkedThemeFile.ts
 msgid "Can't read {path}. Using the last loaded version."
@@ -12958,7 +12968,7 @@ msgid "Couldn't open the billing portal"
 msgstr "Δεν ήταν δυνατό το άνοιγμα της πύλης χρέωσης"
 
 #: src/features/catnip_cafe/CafePage.tsx
-msgid "Couldn't open your café. Try again in a moment."
+msgid "Couldn't open your café. Trying again…"
 msgstr ""
 
 #. Title of the error shown when posting a gift link in a channel fails. The gift link still works.
@@ -16547,6 +16557,15 @@ msgstr "Κάθε όνομα χρήστη ανήκει σε ένα άτομο. Α
 #: src/features/user/components/modals/tabs/operator_pass_tab/OperatorPassWallSettings.tsx
 msgid "Each yearly list of Operators that we publish goes into the notes of a Fluxer release and a file in its source code. Your wall name is only on it if you turn this on. If you ask us to remove it later, we take it out of future lists, the release notes and that file, but earlier versions of the source code and copies others made can't be recalled."
 msgstr "Κάθε ετήσια λίστα των Operators που δημοσιεύουμε μπαίνει στις σημειώσεις μιας έκδοσης του Fluxer και σε ένα αρχείο του πηγαίου κώδικά της. Το όνομά σας από τον τοίχο μπαίνει σε αυτήν μόνο αν το ενεργοποιήσετε. Αν αργότερα μας ζητήσετε να το αφαιρέσουμε, το βγάζουμε από τις μελλοντικές λίστες, τις σημειώσεις της έκδοσης και αυτό το αρχείο, αλλά οι παλαιότερες εκδόσεις του πηγαίου κώδικα και τα αντίγραφα που έφτιαξαν άλλοι δεν μπορούν να ανακληθούν."
+
+#: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
+msgid "Earlier saves"
+msgstr ""
+
+#. placeholder {0}: earlier.slot
+#: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
+msgid "Earlier saves of slot {0}"
+msgstr ""
 
 #. Heading of a slide in the Operator Pass checkout dialog about being invited to try new features before they are released. Plain, no hype. No trailing punctuation.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
@@ -20597,6 +20616,10 @@ msgstr "Επιστρέψτε στην εφαρμογή {PRODUCT_NAME}. Η σύν
 #: src/features/auth/flow/HandoffApprovalFlow.tsx
 msgid "Go back to the {PRODUCT_NAME} app. You can close this tab."
 msgstr "Επιστρέψτε στην εφαρμογή {PRODUCT_NAME}. Μπορείτε να κλείσετε αυτήν την καρτέλα."
+
+#: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
+msgid "Go back to this save?"
+msgstr ""
 
 #. Button for stage moderators that starts a live stage in a stage channel.
 #: src/features/voice/utils/StageMessageDescriptors.ts
@@ -25698,8 +25721,10 @@ msgid "Members, selected"
 msgstr "Μέλη, επιλεγμένα"
 
 #. Action that inserts a mention of the selected user into the message composer.
+#. Button on a tupper profile card that puts a mention of the tupper in the message box
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #. Voice participant menu action that inserts a mention of the selected user into the message composer.
+#: src/features/tupper/TupperCard.tsx
 #: src/features/ui/action_menu/items/MentionUserMenuItem.tsx
 #: src/features/ui/action_menu/items/voice_participant_menu_data/shared.ts
 #: src/features/user/components/settings_utils/section_registry/NotificationsSections.ts
@@ -28446,6 +28471,10 @@ msgstr "Καμία (κανονική συμπεριφορά)"
 
 #: src/features/tupper/TupperChannelAutoproxyList.tsx
 msgid "None yet: every channel follows the default."
+msgstr ""
+
+#: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
+msgid "None yet. One is kept about every hour while you play."
 msgstr ""
 
 #. Short label in the language and locale names. Keep it concise.
@@ -34799,6 +34828,7 @@ msgstr "Επανεκκίνηση για ολοκλήρωση της ενημέρ
 #. Button and menu item on a favorite whose original file is no longer available. It uploads the copy on this computer again.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/favorites/components/FavoritesMessages.ts
+#: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
 #: src/features/user/components/settings_utils/section_registry/ChatSettingsSections.ts
 msgid "Restore"
 msgstr "Επαναφορά"
@@ -38977,6 +39007,15 @@ msgstr ""
 msgid "Slot {slot} deleted."
 msgstr ""
 
+#. placeholder {0}: formatPurrs(save.purrs)
+#: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
+msgid "Slot {slot} goes back to how it was then, with {0} purrs in total. How it is now is kept as an earlier save."
+msgstr ""
+
+#: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
+msgid "Slot {slot} restored."
+msgstr ""
+
 #. Short label in the language and locale names. Keep it concise.
 #: src/features/user/utils/LocaleUtils.ts
 msgid "Slovak"
@@ -42886,11 +42925,11 @@ msgid "This emoji no longer exists"
 msgstr "Αυτό το emoji δεν υπάρχει πλέον"
 
 #: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
-msgid "This erases everything in slot {slot}, the one you're playing, and starts it over as a new café. It can't be undone."
+msgid "This erases everything in slot {slot}, the one you're playing, and starts it over as a new café. For a while you can still bring it back from its earlier saves."
 msgstr ""
 
 #: src/features/user/components/modals/tabs/CatnipCafeTab.tsx
-msgid "This erases everything in slot {slot}. It can't be undone."
+msgid "This erases everything in slot {slot}. For a while you can still bring it back from its earlier saves."
 msgstr ""
 
 #. Title of the error modal shown when the source emoji or sticker no longer exists.
@@ -44662,8 +44701,13 @@ msgid "Tune the processing yourself."
 msgstr "Ρυθμίζετε εσείς την επεξεργασία."
 
 #. Badge on a tupper profile card marking it as a proxy member, not a real account
+#: src/features/channel/components/AutocompleteMention.tsx
 #: src/features/tupper/TupperCard.tsx
 msgid "Tupper"
+msgstr ""
+
+#: src/features/channel/components/AutocompleteMention.tsx
+msgid "Tupper of {ownerName}"
 msgstr ""
 
 #: src/features/user/components/modals/tabs/TuppersTab.tsx
