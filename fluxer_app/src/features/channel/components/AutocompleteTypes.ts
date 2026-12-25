@@ -9,6 +9,7 @@ import type {GuildSticker} from '@app/features/expressions/models/GuildSticker';
 import type {FavoriteItem} from '@app/features/favorites/models/FavoriteItem';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
 import type {GuildMember} from '@app/features/member/models/GuildMember';
+import type {MentionedTupper} from '@app/features/tupper/TupperMentions';
 import type {User} from '@app/features/user/models/User';
 import type React from 'react';
 
@@ -22,6 +23,12 @@ export interface AutocompleteMentionUserOption {
 	type: 'mention';
 	kind: 'user';
 	user: User;
+}
+
+export interface AutocompleteMentionTupperOption {
+	type: 'mention';
+	kind: 'tupper';
+	tupper: MentionedTupper;
 }
 
 export interface AutocompleteMentionRoleOption {
@@ -38,6 +45,7 @@ export interface AutocompleteSpecialMentionOption {
 export type AutocompleteOption =
 	| AutocompleteMentionMemberOption
 	| AutocompleteMentionUserOption
+	| AutocompleteMentionTupperOption
 	| AutocompleteMentionRoleOption
 	| AutocompleteSpecialMentionOption
 	| {type: 'channel'; channel: Channel}
@@ -69,6 +77,8 @@ export const isMentionMember = (o: AutocompleteOption): o is AutocompleteMention
 	o.type === 'mention' && o.kind === 'member';
 export const isMentionUser = (o: AutocompleteOption): o is AutocompleteMentionUserOption =>
 	o.type === 'mention' && o.kind === 'user';
+export const isMentionTupper = (o: AutocompleteOption): o is AutocompleteMentionTupperOption =>
+	o.type === 'mention' && o.kind === 'tupper';
 export const isMentionRole = (o: AutocompleteOption): o is AutocompleteMentionRoleOption =>
 	o.type === 'mention' && o.kind === 'role';
 export const isSpecialMention = (o: AutocompleteOption): o is AutocompleteSpecialMentionOption =>

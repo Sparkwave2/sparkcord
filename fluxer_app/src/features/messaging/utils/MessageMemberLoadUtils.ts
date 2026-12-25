@@ -56,7 +56,9 @@ function addWireMessageMemberUserIds(
 	if (!message.webhook_id) {
 		addAuthorUserId(userIds, message.author.id, currentUserId);
 	}
+	const tuppers = new Set(message.mention_tuppers?.map((tupper) => tupper.id));
 	for (const mention of message.mentions ?? []) {
+		if (tuppers.has(mention.id)) continue;
 		addUserId(userIds, mention.id);
 	}
 	addSnapshotMentionUserIds(userIds, message.message_snapshots);

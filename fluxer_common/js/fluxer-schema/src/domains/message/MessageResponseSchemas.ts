@@ -140,6 +140,19 @@ export const MessageProxyResponse = z
 
 export type MessageProxyResponse = z.infer<typeof MessageProxyResponse>;
 
+export const MessageMentionTupperResponse = z
+	.object({
+		id: SnowflakeStringType.describe('The ID of the mentioned tupper (proxy member)'),
+		user_id: SnowflakeStringType.describe('The account the tupper belongs to, which gets the ping'),
+		name: z.string().describe('The name to show in the mention'),
+		avatar_url: z.string().nullish().describe('Media proxy URL of the tupper avatar'),
+		color: z.number().int().nullish().describe('The tupper colour as an RGB integer'),
+		font: z.string().nullish().describe('Sparkcord name font id of the tupper'),
+	})
+	.describe('Sparkcord: a tupper (proxy member) mentioned in a message');
+
+export type MessageMentionTupperResponse = z.infer<typeof MessageMentionTupperResponse>;
+
 const MessageBaseResponseSchema = z.object({
 	id: SnowflakeStringType.describe('The unique identifier (snowflake) for this message'),
 	channel_id: SnowflakeStringType.describe('The ID of the channel this message was sent in'),
@@ -165,6 +178,10 @@ const MessageBaseResponseSchema = z.object({
 	mention_everyone: z.boolean().describe('Whether the message mentions @everyone'),
 	tts: z.boolean().describe('Whether the message was sent as text-to-speech'),
 	mentions: z.array(z.lazy(() => UserPartialResponse)).describe('The users mentioned in the message'),
+	mention_tuppers: z
+		.array(MessageMentionTupperResponse)
+		.nullish()
+		.describe('Sparkcord: tuppers mentioned in the message (they are in mentions too, for other clients)'),
 	mention_roles: z.array(z.string()).describe('The role IDs mentioned in the message'),
 	mention_channels: z
 		.array(MessageChannelMentionResponse)
@@ -387,6 +404,7 @@ export interface Message {
 	readonly timestamp: string;
 	readonly edited_timestamp?: string;
 	readonly mentions: ReadonlyArray<MessageMention>;
+	readonly mention_tuppers?: ReadonlyArray<MessageMentionTupperResponse> | null;
 	readonly mention_roles: ReadonlyArray<string>;
 	readonly mention_channels?: ReadonlyArray<ChannelMention>;
 	readonly users?: ReadonlyArray<UserPartial>;

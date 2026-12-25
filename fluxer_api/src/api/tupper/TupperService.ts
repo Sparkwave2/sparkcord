@@ -26,6 +26,13 @@ import {
 	setChannelAutoproxy,
 	setChannelLatch,
 } from '@app/api/tupper/TupperChannelAutoproxy';
+import {
+	lookUpTuppers,
+	mentionedIds,
+	recordTuppers,
+	recordTuppersFromMessages,
+	type TupperEntry,
+} from '@app/api/tupper/TupperDirectory';
 import {storedTupperAvatars, storeTupperAvatar} from '@app/api/tupper/TupperAvatar';
 import {matchProxyTags, normalizeProxyTag, type ProxyTag} from '@app/api/tupper/TupperProxyMatcher';
 import {getTupperRepository, type TupperRepository} from '@app/api/tupper/TupperRepository';
@@ -286,11 +293,52 @@ function asTupperMessage<T extends MessageResponse>(message: T, row: TupperMessa
 	};
 }
 
+/**
+ * Names the tuppers a message mentions. `mentions` gets one entry each, which is how other
+ * clients find the name to show; Sparkcord uses `mention_tuppers`, which also has the owner.
+ */
+function withMentionedTuppers<T extends MessageResponse>(message: T, tuppers: Map<string, TupperEntry>): T {
+	const known = new Set((message.mentions ?? []).map((user) => user.id));
+	const ids = [...new Set(mentionedIds(message.content))].filter((id) => tuppers.has(id) && !known.has(id));
+	if (ids.length === 0) return message;
+	return {
+		...message,
+		mentions: [
+			...(message.mentions ?? []),
+			...ids.map((id) => {
+				const tupper = tuppers.get(id)!;
+				return {
+					id,
+					username: tupper.name,
+					discriminator: '0000',
+					global_name: null,
+					avatar: null,
+					avatar_color: tupper.color,
+					flags: 0,
+				};
+			}),
+		],
+		mention_tuppers: ids.map((id) => {
+			const tupper = tuppers.get(id)!;
+			return {
+				id,
+				user_id: tupper.userId,
+				name: tupper.name,
+				avatar_url: proxiedAvatarUrl(tupper.avatarUrl),
+				color: tupper.color,
+				font: tupper.font,
+			};
+		}),
+	};
+}
+
 export class TupperService {
 	constructor(private readonly repo: TupperRepository = getTupperRepository()) {}
 
 	async list(userId: UserID): Promise<Array<TupperRow>> {
-		return this.repo.listByUser(userId);
+		const rows = await this.repo.listByUser(userId);
+		await recordTuppers(rows);
+		return rows;
 	}
 
 	async get(userId: UserID, tupperId: string): Promise<TupperRow> {
@@ -332,6 +380,7 @@ export class TupperService {
 			return {user_id: userId.toString(), private: true, system_name: null, system_tag: null, tuppers: []};
 		}
 		const tuppers = await this.repo.listByUser(userId);
+		await recordTuppers(tuppers);
 		return {
 			user_id: userId.toString(),
 			private: settings?.system_private === true,
@@ -445,12 +494,14 @@ export class TupperService {
 		};
 		const row = this.applyInput(base, input);
 		await this.repo.upsert(row);
+		await recordTuppers([row], true);
 		return row;
 	}
 
 	async update(userId: UserID, tupperId: string, input: TupperInput): Promise<TupperRow> {
 		const row = this.applyInput(await this.get(userId, tupperId), input);
 		await this.repo.upsert(row);
+		await recordTuppers([row], true);
 		return row;
 	}
 
@@ -568,6 +619,7 @@ export class TupperService {
 		}
 		if (skipped > 0) parsed.warnings.push(`${skipped} tuppers skipped: the limit is ${MAX_TUPPERS_PER_USER}.`);
 		await this.repo.upsertMany(rows);
+		await recordTuppers(rows, true);
 		if (parsed.systemName || parsed.systemTag) {
 			const settings = await this.getSettings(userId);
 			await this.repo.upsertSettings({
@@ -748,10 +800,42 @@ export class TupperService {
 
 	/**
 	 * Adds `proxy` to every message (and referenced message) that was sent through a
-	 * tupper, and names the tupper as its author (see asTupperMessage). Failures are logged and the responses are returned unchanged, so a
+	 * tupper, and names the tupper as its author (see asTupperMessage). Also names the tuppers
+	 * that messages mention. Failures are logged and the responses are returned unchanged, so a
 	 * tupper problem can never break message delivery.
 	 */
 	async enrichResponses<T extends MessageResponse>(responses: Array<T>): Promise<Array<T>> {
+		return this.nameMentionedTuppers(await this.attachProxies(responses));
+	}
+
+	private async nameMentionedTuppers<T extends MessageResponse>(responses: Array<T>): Promise<Array<T>> {
+		try {
+			const unknown = (message: MessageResponse | null | undefined): Array<string> => {
+				if (!message) return [];
+				const known = new Set((message.mentions ?? []).map((user) => user.id));
+				return mentionedIds(message.content).filter((id) => !known.has(id));
+			};
+			const ids = responses.flatMap((response) => [
+				...unknown(response),
+				...unknown(response.referenced_message as MessageResponse | null | undefined),
+			]);
+			if (ids.length === 0) return responses;
+			const tuppers = await lookUpTuppers(ids);
+			if (tuppers.size === 0) return responses;
+			return responses.map((response) => {
+				const named = withMentionedTuppers(response, tuppers);
+				const referenced = response.referenced_message as MessageResponse | null | undefined;
+				if (!referenced) return named;
+				const namedReference = withMentionedTuppers(referenced, tuppers);
+				return namedReference === referenced ? named : {...named, referenced_message: namedReference};
+			});
+		} catch (error) {
+			Logger.warn({error}, '[tuppers] failed to name mentioned tuppers');
+			return responses;
+		}
+	}
+
+	private async attachProxies<T extends MessageResponse>(responses: Array<T>): Promise<Array<T>> {
 		if (responses.length === 0) return responses;
 		try {
 			const byChannel = new Map<string, Set<string>>();
@@ -776,6 +860,7 @@ export class TupperService {
 				}),
 			);
 			if (found.size === 0) return responses;
+			await recordTuppersFromMessages(found.values());
 			const avatars = await storedTupperAvatars(
 				Array.from(found.values(), (row) => ({tupperId: row.tupper_id.toString(), url: row.avatar_url})),
 			);

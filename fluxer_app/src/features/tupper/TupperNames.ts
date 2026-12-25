@@ -131,3 +131,9 @@ export function predictTupperProxy(
 		},
 	};
 }
+
+/** The current user's tuppers for mention suggestions; loads them on first use and when stale. */
+export function getOwnTuppers(): ReadonlyArray<TupperWire> {
+	if (Date.now() - loadedAt > STALE_AFTER_MS) void refreshTupperNames();
+	return tuppers;
+}

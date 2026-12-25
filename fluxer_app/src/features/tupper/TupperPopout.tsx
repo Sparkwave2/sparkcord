@@ -16,8 +16,11 @@ const TupperCard = React.lazy(() =>
 
 type ChildProps = React.HTMLAttributes<HTMLElement> & React.RefAttributes<HTMLElement>;
 
+/** What the card needs to know: a message sent by the tupper, or the same about a mentioned one. */
+export type TupperCardSource = Pick<Message, 'proxy' | 'proxyOwner' | 'author' | 'channelId'>;
+
 interface TupperPopoutProps {
-	message: Message;
+	message: TupperCardSource;
 	children: React.ReactElement<ChildProps>;
 	onPopoutOpen?: () => void;
 	onPopoutClose?: () => void;

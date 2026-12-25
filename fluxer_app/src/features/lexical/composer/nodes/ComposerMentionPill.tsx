@@ -11,6 +11,7 @@ import {MentionWithTooltip} from '@app/features/lexical/composer/nodes/MentionTo
 import {MentionLabel} from '@app/features/messaging/components/markdown/renderers/MentionLabel';
 import markupStyles from '@app/features/theme/styles/Markup.module.css';
 import mentionRendererStyles from '@app/features/theme/styles/MentionRenderer.module.css';
+import {getKnownTupper} from '@app/features/tupper/TupperMentions';
 import Users from '@app/features/user/state/Users';
 import * as DisplayNameUtils from '@app/features/user/utils/NicknameUtils';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
@@ -121,7 +122,8 @@ export const ComposerMentionPill = observer(({mentionType, mentionId, display}: 
 
 	if (mentionType === 'user') {
 		const user = Users.getUser(mentionId);
-		const label = user ? `@${DisplayNameUtils.getNickname(user, guildId, channelId)}` : display;
+		const tupper = user ? undefined : getKnownTupper(mentionId);
+		const label = user ? `@${DisplayNameUtils.getNickname(user, guildId, channelId)}` : tupper ? `@${tupper.name}` : display;
 		const fullTag = user ? `@${DisplayNameUtils.formatUserTagForStreamerMode(user)}` : null;
 		const pill = (
 			<span

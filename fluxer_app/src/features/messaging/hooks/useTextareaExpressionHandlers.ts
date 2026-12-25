@@ -14,6 +14,7 @@ import {attachmentUrlMayNeedRefresh} from '@app/features/messaging/utils/Attachm
 import {TextareaSegmentManager} from '@app/features/messaging/utils/TextareaSegmentManager';
 import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import ActiveComposer from '@app/features/threads/state/ActiveComposer';
+import {getKnownTupper} from '@app/features/tupper/TupperMentions';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import type {MessageAttachment, MessageStickerItem} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
@@ -164,12 +165,13 @@ export const useTextareaExpressionHandlers = ({
 			};
 			if (!userId) return;
 			const user = Users.getUser(userId);
-			if (!user) {
+			const tupper = user ? undefined : getKnownTupper(userId);
+			if (!user && !tupper) {
 				return;
 			}
 			const prevValue = previousValueRef.current;
 			const actualText = `<@${userId}>`;
-			const displayText = `@${NicknameUtils.formatUserTagForStreamerMode(user)}`;
+			const displayText = `@${user ? NicknameUtils.formatUserTagForStreamerMode(user) : tupper!.name}`;
 			const needsSpace = prevValue.length > 0 && !prevValue.endsWith(' ');
 			const prefix = needsSpace ? ' ' : '';
 			const insertPosition = prevValue.length + prefix.length;

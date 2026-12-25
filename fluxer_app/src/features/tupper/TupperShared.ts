@@ -42,7 +42,13 @@ export function isTupperCommand(content: string): boolean {
  * of the app works with; the tupper is in `proxy`.
  */
 export function restoreTupperSender<
-	T extends {author?: unknown; webhook_id?: string | null; proxy?: MessageProxyResponse | null},
+	T extends {
+		author?: unknown;
+		webhook_id?: string | null;
+		proxy?: MessageProxyResponse | null;
+		mentions?: ReadonlyArray<{id: string}>;
+		mention_tuppers?: ReadonlyArray<{id: string}> | null;
+	},
 >(message: T): T {
 	const sender = message.proxy?.author;
 	let restored = message;
@@ -50,8 +56,16 @@ export function restoreTupperSender<
 		const {author: _sender, ...proxy} = message.proxy!;
 		restored = {...message, author: sender, webhook_id: undefined, proxy};
 	}
+	// Mentioned tuppers are listed as users for other clients; here they'd pass for accounts.
+	const tuppers = message.mention_tuppers;
+	if (tuppers?.length && message.mentions) {
+		const ids = new Set(tuppers.map((tupper) => tupper.id));
+		if (message.mentions.some((user) => ids.has(user.id))) {
+			restored = {...restored, mentions: message.mentions.filter((user) => !ids.has(user.id))};
+		}
+	}
 	const referenced = (message as {referenced_message?: T | null}).referenced_message;
-	if (referenced?.proxy?.author) {
+	if (referenced?.proxy?.author || referenced?.mention_tuppers?.length) {
 		restored = {...restored, referenced_message: restoreTupperSender(referenced)};
 	}
 	return restored;

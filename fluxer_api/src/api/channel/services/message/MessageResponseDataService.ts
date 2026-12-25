@@ -14,6 +14,7 @@ import {getInstanceProductName} from '@app/api/instance/ProductName';
 import {Logger} from '@app/api/Logger';
 import type {Channel} from '@app/api/models/Channel';
 import type {Message} from '@app/api/models/Message';
+import {withTupperOwners} from '@app/api/tupper/TupperDirectory';
 import {getTupperService} from '@app/api/tupper/TupperService';
 import {isJsonRecord} from '@app/api/utils/JsonBoundaryUtils';
 import {MessageTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -216,7 +217,8 @@ export class MessageResponseDataService {
 			contents,
 		});
 		if (typeof response === 'object' && 'FoundMentions' in response) {
-			return response.FoundMentions;
+			// Sparkcord: mentioning a tupper pings the account it belongs to.
+			return withTupperOwners(response.FoundMentions);
 		}
 		throw new Error(`[message-response-service] unexpected ExtractMentions response: ${JSON.stringify(response)}`);
 	}

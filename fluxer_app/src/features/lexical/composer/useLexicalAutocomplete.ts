@@ -3,6 +3,7 @@
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import Authentication from '@app/features/auth/state/Authentication';
 import {
+	type AutocompleteMentionTupperOption,
 	type AutocompleteOption,
 	type AutocompleteType,
 	isChannel,
@@ -15,6 +16,7 @@ import {
 	isMeme,
 	isMentionMember,
 	isMentionRole,
+	isMentionTupper,
 	isMentionUser,
 	isSpecialMention,
 	isSticker,
@@ -102,6 +104,8 @@ import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import ChannelThreads from '@app/features/threads/state/ChannelThreads';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 import type {User} from '@app/features/user/models/User';
+import {getKnownTupper, type MentionedTupper, rememberTupper} from '@app/features/tupper/TupperMentions';
+import {getOwnTuppers} from '@app/features/tupper/TupperNames';
 import Users from '@app/features/user/state/Users';
 import {formatUserTagForStreamerMode} from '@app/features/user/utils/NicknameUtils';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -134,6 +138,37 @@ interface AutocompleteMenuState {
 	type: AutocompleteType;
 	options: Array<AutocompleteOption>;
 	query: string;
+}
+
+/** Tuppers to mention: those that spoke in the loaded messages, newest first, then your own. */
+function buildTupperOptions(channel: Channel, query: string): Array<AutocompleteMentionTupperOption> {
+	const found = new Map<string, MentionedTupper>();
+	const messages = Messages.getCachedMessages(channel.id)?.toArray() ?? [];
+	for (let index = messages.length - 1; index >= 0; index--) {
+		const id = messages[index].proxy?.tupper_id;
+		const tupper = id && !found.has(id) ? getKnownTupper(id) : undefined;
+		if (tupper) found.set(tupper.id, tupper);
+	}
+	const ownId = Authentication.currentUserId;
+	// Your own can be many, so they only come up when you type their name.
+	if (ownId && query.length > 0) {
+		for (const own of getOwnTuppers()) {
+			if (found.has(own.id)) continue;
+			found.set(own.id, {
+				id: own.id,
+				user_id: ownId,
+				name: own.display_name || own.name,
+				avatar_url: own.avatar_proxy_url,
+				color: own.color,
+				font: own.font,
+			});
+		}
+	}
+	const tuppers = [...found.values()];
+	const matched = query.length > 0 ? matchSorter(tuppers, query, {keys: ['name']}) : tuppers;
+	return matched
+		.slice(0, query.length > 0 ? MENTION_RESULT_LIMIT : 5)
+		.map((tupper) => ({type: 'mention', kind: 'tupper', tupper}));
 }
 
 function buildRecentSpeakerOptions(
@@ -405,7 +440,8 @@ export function useLexicalAutocomplete({
 						.map((id) => Users.getUser(id))
 						.filter((user): user is User => user != null);
 					const userOptions = filterDMUsers(users, parsedQuery);
-					options = specialMentionsAllowed ? [...userOptions, ...SPECIAL_MENTIONS] : userOptions;
+					const tuppers = buildTupperOptions(channel, queryForMatching);
+					options = [...userOptions, ...tuppers, ...(specialMentionsAllowed ? SPECIAL_MENTIONS : [])];
 				} else {
 					const recentSpeakers =
 						matchedText.length === 0 ? buildRecentSpeakerOptions(channel, MENTION_RESULT_LIMIT) : [];
@@ -439,7 +475,7 @@ export function useLexicalAutocomplete({
 								return mention.kind.slice(1).toLowerCase().includes(queryForMatching.toLowerCase());
 							})
 						: [];
-					options = [...members, ...specialMentions, ...roles];
+					options = [...members, ...buildTupperOptions(channel, queryForMatching), ...specialMentions, ...roles];
 				}
 				break;
 			}
@@ -1023,6 +1059,16 @@ function optionToPayload(option: AutocompleteOption, channel: Channel | null): C
 			id: option.user.id,
 			display: `@${formatUserTagForStreamerMode(option.user)}`,
 			wire: `<@${option.user.id}>`,
+		};
+	}
+	if (isMentionTupper(option)) {
+		rememberTupper(option.tupper);
+		return {
+			kind: 'mention',
+			mentionType: 'user',
+			id: option.tupper.id,
+			display: `@${option.tupper.name}`,
+			wire: `<@${option.tupper.id}>`,
 		};
 	}
 	if (isMentionRole(option)) {

@@ -9,6 +9,7 @@ import * as InviteUtils from '@app/features/invite/utils/InviteUtils';
 import GuildMembers from '@app/features/member/state/GuildMembers';
 import MessagePollVotes, {type PollAnswerCount} from '@app/features/messaging/state/MessagePollVotes';
 import MessageReactions from '@app/features/messaging/state/MessageReactions';
+import {rememberMessageTuppers} from '@app/features/tupper/TupperMentions';
 import {extractEmbeddableCodeLinkContent} from '@app/features/messaging/utils/EmbeddableCodeLinkContent';
 import {emojiEquals} from '@app/features/messaging/utils/ReactionUtils';
 import Relationships from '@app/features/relationship/state/Relationships';
@@ -193,6 +194,7 @@ export class Message {
 
 	constructor(input: MessageInput, options?: MessageRecordOptions) {
 		const message = restoreTupperSender(input);
+		rememberMessageTuppers(message);
 		this.instanceId = options?.instanceId ?? RuntimeConfig.localInstanceDomain;
 		const shouldCacheAuthor = !message.webhook_id;
 		if (!options?.skipUserCache) {
@@ -374,6 +376,7 @@ export class Message {
 				timestamp: this.timestamp.toISOString(),
 				edited_timestamp: updates.edited_timestamp ?? this.editedTimestamp?.toISOString(),
 				mentions: ('mentions' in updates ? updates.mentions : this.mentions.map((m) => m.toJSON())) ?? [],
+				mention_tuppers: updates.mention_tuppers,
 				mention_roles: ('mention_roles' in updates ? updates.mention_roles : this.mentionRoles) ?? [],
 				mention_channels: updates.mention_channels ?? this.mentionChannels,
 				embeds: updates.embeds ?? this.embeds,

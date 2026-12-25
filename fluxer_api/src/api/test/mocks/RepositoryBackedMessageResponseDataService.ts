@@ -33,6 +33,7 @@ import type {MessageSnapshot} from '@app/api/models/MessageSnapshot';
 import type {StickerItem} from '@app/api/models/StickerItem';
 import {mapUserToPartialResponse} from '@app/api/user/UserMappers';
 import {assertSafeByteSize} from '@app/api/utils/ByteSizeUtils';
+import {withTupperOwners} from '@app/api/tupper/TupperDirectory';
 import {MessageFlags} from '@fluxer/constants/src/ChannelConstants';
 import {PollResultsVisibility, pollResultsVisible} from '@fluxer/constants/src/PollConstants';
 import {
@@ -194,7 +195,9 @@ export class RepositoryBackedMessageResponseDataService extends MessageResponseD
 	}
 
 	override async extractMentions(contents: Array<string>) {
-		return contents.map((content) => analyzeWithParser(content, MESSAGE_MARKDOWN_PARSER_FLAGS).mentions);
+		return withTupperOwners(
+			contents.map((content) => analyzeWithParser(content, MESSAGE_MARKDOWN_PARSER_FLAGS).mentions),
+		);
 	}
 
 	protected override async requestContentRefs(contents: Array<string>, flags: number): Promise<Array<ContentRefs>> {

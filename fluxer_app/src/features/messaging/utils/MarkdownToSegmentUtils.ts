@@ -5,6 +5,7 @@ import Emoji from '@app/features/emoji/state/Emoji';
 import Guilds from '@app/features/guild/state/Guilds';
 import {analyzeComposerMarkdown, type MarkdownToken} from '@app/features/lexical/composer/markdownSpans';
 import type {MentionSegment, TextareaSegmentManager} from '@app/features/messaging/utils/TextareaSegmentManager';
+import {getKnownTupper} from '@app/features/tupper/TupperMentions';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 
@@ -37,6 +38,8 @@ function segmentForToken(
 	switch (node.kind.kind) {
 		case 'User': {
 			const user = Users.getUser(node.kind.id);
+			const tupper = user ? undefined : getKnownTupper(node.kind.id);
+			if (tupper) return {displayText: `@${tupper.name}`, type: 'user', id: node.kind.id};
 			return user
 				? {displayText: `@${NicknameUtils.formatUserTagForStreamerMode(user)}`, type: 'user', id: node.kind.id}
 				: null;

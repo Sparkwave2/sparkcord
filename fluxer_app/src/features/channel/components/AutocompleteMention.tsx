@@ -6,10 +6,12 @@ import type {AutocompleteListProps} from '@app/features/channel/components/Autoc
 import {
 	type AutocompleteMentionMemberOption,
 	type AutocompleteMentionRoleOption,
+	type AutocompleteMentionTupperOption,
 	type AutocompleteMentionUserOption,
 	type AutocompleteSpecialMentionOption,
 	isMentionMember,
 	isMentionRole,
+	isMentionTupper,
 	isMentionUser,
 	isSpecialMention,
 } from '@app/features/channel/components/AutocompleteTypes';
@@ -17,7 +19,9 @@ import Guilds from '@app/features/guild/state/Guilds';
 import {useParams} from '@app/features/platform/components/router/RouterReact';
 import * as ColorUtils from '@app/features/theme/utils/ColorUtils';
 import {openRoleContextMenu} from '@app/features/ui/action_menu/RoleContextMenu';
+import {Avatar} from '@app/features/ui/components/Avatar';
 import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
+import Users from '@app/features/user/state/Users';
 import * as DisplayNameUtils from '@app/features/user/utils/NicknameUtils';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -71,13 +75,14 @@ export const AutocompleteMention = observer(function AutocompleteMention({
 	rowRefs,
 	getOptionId,
 }: AutocompleteListProps) {
-	const {i18n} = useLingui();
+	const {i18n, t} = useLingui();
 	const routeParams = useParams() as {guildId?: string};
 	const guildId = routeParams.guildId;
 	const guild = Guilds.getGuild(guildId == null ? '' : guildId);
 	const nicknameGuildId = guild == null ? null : guild.id;
 	const members = options.filter(isMentionMember);
 	const users = options.filter(isMentionUser);
+	const tuppers = options.filter(isMentionTupper);
 	const roles = options.filter(isMentionRole);
 	const specialMentions = options.filter(isSpecialMention);
 	const renderMember = (option: AutocompleteMentionMemberOption, index: number) => (
@@ -128,8 +133,39 @@ export const AutocompleteMention = observer(function AutocompleteMention({
 			/>
 		);
 	};
-	const renderSpecialMention = (option: AutocompleteSpecialMentionOption, index: number) => {
+	const renderTupper = (option: AutocompleteMentionTupperOption, index: number) => {
 		const currentIndex = members.length + users.length + index;
+		const owner = Users.getUser(option.tupper.user_id);
+		const ownerName = owner ? DisplayNameUtils.getNickname(owner, nicknameGuildId) : null;
+		return (
+			<AutocompleteItem
+				key={option.tupper.id}
+				id={resolveOptionId(getOptionId, currentIndex)}
+				icon={
+					owner && (
+						<Avatar
+							user={owner}
+							size={24}
+							avatarUrl={option.tupper.avatar_url ?? undefined}
+							hoverAvatarUrl={option.tupper.avatar_url ?? undefined}
+							hideCosmetic={true}
+						/>
+					)
+				}
+				name={option.tupper.name}
+				description={ownerName ? t`Tupper of ${ownerName}` : t`Tupper`}
+				isKeyboardSelected={currentIndex === keyboardFocusIndex}
+				isHovered={currentIndex === hoverIndex}
+				onSelect={() => onSelect(option)}
+				onMouseEnter={() => onMouseEnter(currentIndex)}
+				onMouseLeave={onMouseLeave}
+				innerRef={resolveRowRef(rowRefs, currentIndex)}
+				data-flx="channel.autocomplete-mention.tupper"
+			/>
+		);
+	};
+	const renderSpecialMention = (option: AutocompleteSpecialMentionOption, index: number) => {
+		const currentIndex = members.length + users.length + tuppers.length + index;
 		return (
 			<AutocompleteItem
 				key={option.kind}
@@ -151,7 +187,7 @@ export const AutocompleteMention = observer(function AutocompleteMention({
 		);
 	};
 	const renderRole = (option: AutocompleteMentionRoleOption, index: number) => {
-		const currentIndex = members.length + users.length + specialMentions.length + index;
+		const currentIndex = members.length + users.length + tuppers.length + specialMentions.length + index;
 		const roleColor =
 			option.role.color === 0 || Number.isNaN(option.role.color) ? undefined : ColorUtils.int2rgb(option.role.color);
 		return (
@@ -175,7 +211,7 @@ export const AutocompleteMention = observer(function AutocompleteMention({
 			/>
 		);
 	};
-	let hasRowsAfterMembers = users.length > 0;
+	let hasRowsAfterMembers = users.length > 0 || tuppers.length > 0;
 	if (!hasRowsAfterMembers) {
 		hasRowsAfterMembers = specialMentions.length > 0;
 	}
@@ -193,6 +229,12 @@ export const AutocompleteMention = observer(function AutocompleteMention({
 			{users.length > 0 && (
 				<>
 					{users.map(renderUser)}
+					{(tuppers.length > 0 || specialMentions.length > 0 || roles.length > 0) && renderDivider()}
+				</>
+			)}
+			{tuppers.length > 0 && (
+				<>
+					{tuppers.map(renderTupper)}
 					{(specialMentions.length > 0 || roles.length > 0) && renderDivider()}
 				</>
 			)}

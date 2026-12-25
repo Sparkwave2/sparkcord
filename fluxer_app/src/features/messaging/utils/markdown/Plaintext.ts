@@ -34,6 +34,7 @@ import type {
 } from '@app/features/messaging/utils/markdown/parser/Nodes';
 import {WasmParser} from '@app/features/messaging/utils/markdown/parser/WasmParser';
 import {Logger} from '@app/features/platform/utils/AppLogger';
+import {getKnownTupper} from '@app/features/tupper/TupperMentions';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
@@ -383,7 +384,7 @@ function renderMentionToPlaintext(node: MentionNode, options: PlaintextRenderOpt
 			}
 			const user = Users.getUser(kind.id);
 			if (!user) {
-				return `@${kind.id}`;
+				return `@${getKnownTupper(kind.id)?.name ?? kind.id}`;
 			}
 			const channel = options.channelId ? Channels.getChannel(options.channelId) : null;
 			return `@${NicknameUtils.getNickname(user, channel?.guildId ?? null, options.channelId)}`;

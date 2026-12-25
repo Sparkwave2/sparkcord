@@ -4,10 +4,12 @@ import {Endpoints} from '@app/features/app/constants/Endpoints';
 import Authentication from '@app/features/auth/state/Authentication';
 import Channels from '@app/features/channel/state/Channels';
 import GuildMembers from '@app/features/member/state/GuildMembers';
-import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {http} from '@app/features/platform/transport/RestTransport';
+import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import {StyledName} from '@app/features/role_style/RoleNameStyle';
 import styles from '@app/features/tupper/TupperCard.module.css';
+import {rememberTupper} from '@app/features/tupper/TupperMentions';
+import type {TupperCardSource} from '@app/features/tupper/TupperPopout';
 import {proxyColorString, tupperNameColor} from '@app/features/tupper/TupperShared';
 import {openTupperSystem} from '@app/features/tupper/TupperSystem';
 import {Avatar} from '@app/features/ui/components/Avatar';
@@ -52,7 +54,7 @@ function loadCard(userId: string, tupperId: string): Promise<TupperCardWire | nu
 }
 
 interface TupperCardProps {
-	message: Message;
+	message: TupperCardSource;
 	onClose: () => void;
 	variant?: 'popout' | 'sheet';
 }
@@ -98,6 +100,18 @@ export const TupperCard = observer(function TupperCard({message, onClose, varian
 	const ownerName = owner.globalName || owner.username;
 	// A private system can only be opened by its owner.
 	const canViewSystem = card !== null && (!card.system_private || owner.id === Authentication.currentUserId);
+	const handleMention = useCallback(() => {
+		onClose();
+		rememberTupper({
+			id: proxy.tupper_id,
+			user_id: owner.id,
+			name: proxy.name,
+			avatar_url: proxy.avatar_url,
+			color: proxy.color,
+			font: proxy.font,
+		});
+		ComponentBus.dispatch('INSERT_MENTION', {userId: proxy.tupper_id});
+	}, [onClose, owner.id, proxy]);
 	const handleOpenSystem = useCallback(() => {
 		onClose();
 		openTupperSystem(owner.id);
@@ -133,6 +147,11 @@ export const TupperCard = observer(function TupperCard({message, onClose, varian
 					</span>
 				</div>
 				{pronouns && <span className={styles.pronouns}>{pronouns}</span>}
+				<button type="button" className={styles.systemButton} onClick={handleMention} data-flx="tupper.card.mention">
+					<Trans comment="Button on a tupper profile card that puts a mention of the tupper in the message box">
+						Mention
+					</Trans>
+				</button>
 
 				{card?.description && (
 					<section className={styles.section}>

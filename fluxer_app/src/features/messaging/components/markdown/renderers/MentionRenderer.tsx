@@ -33,6 +33,8 @@ import {ChannelContextMenu} from '@app/features/ui/action_menu/ChannelContextMen
 import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuCommands';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {useContextMenuTrigger} from '@app/features/ui/hooks/useContextMenuTrigger';
+import {TupperMention} from '@app/features/tupper/TupperMention';
+import {getKnownTupper} from '@app/features/tupper/TupperMentions';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {ChannelTypes, isGuildVoiceLikeChannelType} from '@fluxer/constants/src/ChannelConstants';
@@ -252,6 +254,12 @@ export const MentionRenderer = observer(function MentionRenderer({
 					</MentionLabel>
 				</span>
 			);
+			const tupper = !user && kind.id ? getKnownTupper(kind.id) : undefined;
+			if (tupper) {
+				return (
+					<TupperMention key={id} tupper={tupper} channelId={channelId} interactive={!shouldDisableInteractions} />
+				);
+			}
 			if (!user) {
 				return genericMention;
 			}
