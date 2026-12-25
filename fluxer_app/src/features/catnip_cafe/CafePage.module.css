@@ -8,8 +8,8 @@
 	height: 100%;
 	min-height: 0;
 	padding: var(--spacing-3);
-	/* Room for the user panel that sits over the bottom left corner. */
-	padding-bottom: 4.75rem;
+	/* Room for the user panel that sits over the bottom left corner; it's taller during a call. */
+	padding-bottom: calc(var(--layout-user-area-overlay-height, 4rem) + var(--spacing-3));
 	overflow: hidden;
 	background: var(--background-primary);
 	color: var(--text-primary);
@@ -30,6 +30,16 @@
 .empty {
 	margin: var(--spacing-4) 0;
 	color: var(--text-secondary);
+	text-align: center;
+}
+
+.unsaved {
+	margin: 0;
+	padding: var(--spacing-2) var(--spacing-3);
+	border-radius: var(--radius-lg, 0.5rem);
+	background: var(--background-tertiary);
+	color: var(--status-danger);
+	font-size: 0.8125rem;
 	text-align: center;
 }
 

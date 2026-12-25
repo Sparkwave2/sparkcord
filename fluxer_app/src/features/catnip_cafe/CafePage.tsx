@@ -245,7 +245,7 @@ export const CafePage = observer(function CafePage() {
 		return (
 			<div className={styles.page}>
 				<MobileBackButton />
-				<p className={styles.empty}>{t`Couldn't open your café. Try again in a moment.`}</p>
+				<p className={styles.empty}>{t`Couldn't open your café. Trying again…`}</p>
 			</div>
 		);
 	}
@@ -305,6 +305,11 @@ export const CafePage = observer(function CafePage() {
 					</button>
 					<SoundControls />
 				</div>
+				{Cafe.failedSaves > 1 && (
+					<p className={styles.unsaved} role="status">
+						{t`Can't reach the server to save. Your progress is kept on this device and saved as soon as possible.`}
+					</p>
+				)}
 				<h1 className={styles.title}>{t`Catnip Café`}</h1>
 				<div className={styles.purrs}>🐾 {formatPurrs(purrs)}</div>
 				<div className={styles.rate}>

@@ -14,14 +14,23 @@ import {OpenAPI} from '@app/api/middleware/ResponseTypeMiddleware';
 import {getGuildRepository} from '@app/api/middleware/ServiceSingletons';
 import {RateLimitConfigs} from '@app/api/RateLimitConfig';
 import type {HonoApp} from '@app/api/types/HonoEnv';
+import {
+	keepEarlierSave,
+	listEarlierSaves,
+	parseStored,
+	SAVE_KEY,
+	type StoredSave,
+	storedTotals,
+	takeEarlierSave,
+} from '@app/api/sparkcord/CatGameSaves';
 import {Validator} from '@app/api/Validator';
 import type {IKVProvider} from '@pkgs/kv_client/src/IKVProvider';
 import {z} from 'zod';
 
-// Slot 1 keeps the key the game used before it had slots.
-const SAVE_KEY = (userId: string, slot: number) =>
-	slot === 1 ? `sparkcord:catgame:save:${userId}` : `sparkcord:catgame:save:${userId}:${slot}`;
 const ACTIVE_KEY = (userId: string) => `sparkcord:catgame:active:${userId}`;
+// When a slot was last emptied or put back to an earlier save, so other devices follow suit
+// instead of treating it as lost progress.
+const RESET_KEY = (userId: string, slot: number) => `sparkcord:catgame:reset:${userId}:${slot}`;
 const STATS_KEY = (userId: string) => `sparkcord:catgame:stats:${userId}`;
 const SLOTS = [1, 2, 3] as const;
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -33,13 +42,6 @@ interface PublicStats {
 	purrs: number;
 	lives: number;
 	updated_at: number;
-}
-
-interface StoredSave {
-	save: string;
-	updated_at: number;
-	purrs?: number;
-	lives?: number;
 }
 
 const finite = z.number().finite().min(0).max(1e300);
@@ -56,12 +58,19 @@ const SaveRequest = z.object({
 	// on since (another tab or device saved), the write is refused with 409 and the newer save,
 	// so one copy of the game never overwrites another's progress. Older clients leave it out.
 	base_updated_at: z.number().nullable().optional(),
+	// The stored save has progress this one doesn't build on: keep it as an earlier save.
+	keep_previous: z.boolean().optional(),
 });
 const SaveResponse = z.object({
 	save: z.string().nullable(),
 	updated_at: z.number().nullable(),
 	slot: Slot,
+	reset_at: z.number().nullable(),
 });
+const EarlierSavesResponse = z.object({
+	saves: z.array(z.object({saved_at: z.number(), purrs: z.number(), lives: z.number()})),
+});
+const RestoreRequest = z.object({slot: Slot, saved_at: z.number()});
 const SlotSummary = z.object({
 	slot: Slot,
 	updated_at: z.number().nullable(),
@@ -81,32 +90,6 @@ const LeaderboardResponse = z.object({
 const security: Array<'sessionToken'> = ['sessionToken'];
 const tags = ['Sparkcord'];
 
-function parseStored(raw: string | null): StoredSave | null {
-	if (!raw) return null;
-	try {
-		const value = JSON.parse(raw) as Partial<StoredSave>;
-		if (typeof value.save !== 'string' || typeof value.updated_at !== 'number') return null;
-		return value as StoredSave;
-	} catch {
-		return null;
-	}
-}
-
-/** Purrs and Lives of a stored save (older records only have them inside the save itself). */
-function storedTotals(stored: StoredSave): {purrs: number; lives: number} {
-	if (typeof stored.purrs === 'number' && typeof stored.lives === 'number') {
-		return {purrs: stored.purrs, lives: stored.lives};
-	}
-	try {
-		const game = JSON.parse(stored.save) as {lifetimeAll?: unknown; livesEarned?: unknown};
-		const purrs = typeof game.lifetimeAll === 'number' && Number.isFinite(game.lifetimeAll) ? game.lifetimeAll : 0;
-		const lives = typeof game.livesEarned === 'number' && Number.isFinite(game.livesEarned) ? game.livesEarned : 0;
-		return {purrs: Math.floor(purrs), lives: Math.floor(lives)};
-	} catch {
-		return {purrs: 0, lives: 0};
-	}
-}
-
 function parseSlot(raw: string | null): number {
 	const slot = Number(raw);
 	return slot === 2 || slot === 3 ? slot : 1;
@@ -121,6 +104,11 @@ function parseStats(raw: string | null): PublicStats | null {
 	} catch {
 		return null;
 	}
+}
+
+async function resetAt(kv: IKVProvider, userId: string, slot: number): Promise<number | null> {
+	const value = Number(await kv.get(RESET_KEY(userId, slot)));
+	return value > 0 ? value : null;
 }
 
 /** Makes the public numbers match a slot (or clears them when it is empty). */
@@ -168,7 +156,12 @@ export function CatGameController(app: HonoApp) {
 			const query = ctx.req.valid('query');
 			const slot = query.slot ? Number(query.slot) : parseSlot(await kv.get(ACTIVE_KEY(userId)));
 			const stored = parseStored(await kv.get(SAVE_KEY(userId, slot)));
-			return ctx.json({save: stored?.save ?? null, updated_at: stored?.updated_at ?? null, slot});
+			return ctx.json({
+				save: stored?.save ?? null,
+				updated_at: stored?.updated_at ?? null,
+				slot,
+				reset_at: await resetAt(kv, userId, slot),
+			});
 		},
 	);
 
@@ -188,17 +181,18 @@ export function CatGameController(app: HonoApp) {
 				"Stores one of the current user's Catnip Café save slots (and, for the active slot, their public totals). With base_updated_at, refuses (409, with the stored save) when the stored save is newer than that.",
 		}),
 		async (ctx) => {
-			const {save, lifetime_purrs, lives, slot: askedSlot, base_updated_at} = ctx.req.valid('json');
+			const {save, lifetime_purrs, lives, slot: askedSlot, base_updated_at, keep_previous} = ctx.req.valid('json');
 			const userId = ctx.get('user').id.toString();
 			const kv = ctx.get('apiContext').services.kv;
 			const active = parseSlot(await kv.get(ACTIVE_KEY(userId)));
 			const slot = askedSlot ?? active;
+			const stored = parseStored(await kv.get(SAVE_KEY(userId, slot)));
+			const reset_at = await resetAt(kv, userId, slot);
 			if (base_updated_at !== undefined) {
-				const stored = parseStored(await kv.get(SAVE_KEY(userId, slot)));
 				const storedAt = stored?.updated_at ?? null;
 				if (storedAt !== base_updated_at) {
 					return ctx.json(
-						{code: 'CATGAME_SAVE_CONFLICT', save: stored?.save ?? null, updated_at: storedAt, slot},
+						{code: 'CATGAME_SAVE_CONFLICT', save: stored?.save ?? null, updated_at: storedAt, slot, reset_at},
 						409,
 					);
 				}
@@ -206,9 +200,14 @@ export function CatGameController(app: HonoApp) {
 			// Strictly increasing, so two saves in the same millisecond still differ.
 			const now = Math.max(Date.now(), (base_updated_at ?? 0) + 1);
 			const record: StoredSave = {save, updated_at: now, purrs: Math.floor(lifetime_purrs), lives: Math.floor(lives)};
+			if (stored) {
+				// Totals only grow, so a smaller one means progress is being replaced.
+				const replaces = keep_previous === true || (record.purrs ?? 0) < storedTotals(stored).purrs;
+				await keepEarlierSave(kv, userId, slot, stored, replaces);
+			}
 			await kv.set(SAVE_KEY(userId, slot), JSON.stringify(record));
 			if (slot === active) await publishSlot(kv, userId, record);
-			return ctx.json({save: null, updated_at: now, slot});
+			return ctx.json({save: null, updated_at: now, slot, reset_at});
 		},
 	);
 
@@ -233,9 +232,69 @@ export function CatGameController(app: HonoApp) {
 			const query = ctx.req.valid('query');
 			const active = parseSlot(await kv.get(ACTIVE_KEY(userId)));
 			const slot = query.slot ? Number(query.slot) : active;
+			const stored = parseStored(await kv.get(SAVE_KEY(userId, slot)));
+			if (stored) await keepEarlierSave(kv, userId, slot, stored, true);
+			await kv.set(RESET_KEY(userId, slot), String(Date.now()));
 			await kv.del(SAVE_KEY(userId, slot));
 			if (slot === active) await kv.del(STATS_KEY(userId));
 			return ctx.body(null, 204);
+		},
+	);
+
+	app.get(
+		'/sparkcord/catgame/earlier',
+		RateLimitMiddleware(RateLimitConfigs.SPARKCORD_PLATFORM_READ),
+		LoginRequired,
+		Validator('query', SlotQuery),
+		OpenAPI({
+			operationId: 'list_catgame_earlier_saves',
+			summary: 'List earlier Catnip Café saves',
+			responseSchema: EarlierSavesResponse,
+			statusCode: 200,
+			security,
+			tags,
+			description:
+				"Earlier saves kept of one of the current user's save slots (the active one unless `slot` is given), newest first.",
+		}),
+		async (ctx) => {
+			const kv = ctx.get('apiContext').services.kv;
+			const userId = ctx.get('user').id.toString();
+			const query = ctx.req.valid('query');
+			const slot = query.slot ? Number(query.slot) : parseSlot(await kv.get(ACTIVE_KEY(userId)));
+			const saves = await listEarlierSaves(kv, userId, slot);
+			return ctx.json({saves: saves.map((stored) => ({saved_at: stored.updated_at, ...storedTotals(stored)}))});
+		},
+	);
+
+	app.post(
+		'/sparkcord/catgame/earlier/restore',
+		RateLimitMiddleware(RateLimitConfigs.SPARKCORD_PLATFORM_WRITE),
+		LoginRequired,
+		Validator('json', RestoreRequest),
+		OpenAPI({
+			operationId: 'restore_catgame_earlier_save',
+			summary: 'Restore an earlier Catnip Café save',
+			responseSchema: SlotsResponse,
+			statusCode: 200,
+			security,
+			tags,
+			description:
+				"Puts one of the current user's save slots back to an earlier save. The save it replaces is kept as an earlier save.",
+		}),
+		async (ctx) => {
+			const {slot, saved_at} = ctx.req.valid('json');
+			const kv = ctx.get('apiContext').services.kv;
+			const userId = ctx.get('user').id.toString();
+			const earlier = await takeEarlierSave(kv, userId, slot, saved_at);
+			if (!earlier) return ctx.json({message: 'That earlier save is gone.', code: 'UNKNOWN_CATGAME_SAVE'}, 404);
+			const stored = parseStored(await kv.get(SAVE_KEY(userId, slot)));
+			if (stored) await keepEarlierSave(kv, userId, slot, stored, true);
+			const now = Math.max(Date.now(), (stored?.updated_at ?? 0) + 1);
+			const record: StoredSave = {...earlier, ...storedTotals(earlier), updated_at: now};
+			await kv.set(RESET_KEY(userId, slot), String(now));
+			await kv.set(SAVE_KEY(userId, slot), JSON.stringify(record));
+			if (slot === parseSlot(await kv.get(ACTIVE_KEY(userId)))) await publishSlot(kv, userId, record);
+			return ctx.json(await listSlots(kv, userId));
 		},
 	);
 

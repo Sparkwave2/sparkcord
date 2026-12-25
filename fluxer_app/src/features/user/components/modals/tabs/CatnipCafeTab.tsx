@@ -6,7 +6,7 @@
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import {SettingsSection} from '@app/features/app/components/dialogs/shared/SettingsSection';
 import {SettingsTabContainer} from '@app/features/app/components/dialogs/shared/SettingsTabLayout';
-import Cafe, {type SlotSummary, type SlotsInfo} from '@app/features/catnip_cafe/CafeEngine';
+import Cafe, {type EarlierSave, type SlotSummary, type SlotsInfo} from '@app/features/catnip_cafe/CafeEngine';
 import {formatDuration, formatPurrs} from '@app/features/catnip_cafe/CafeFormat';
 import {type CafePrefsData, cafePrefs, type NumberFormat} from '@app/features/catnip_cafe/CafePrefs';
 import {cafeSound} from '@app/features/catnip_cafe/CafeSound';
@@ -50,12 +50,14 @@ const SlotCard = observer(function SlotCard({
 	busy,
 	onSwitch,
 	onDelete,
+	onEarlier,
 }: {
 	summary: SlotSummary;
 	active: boolean;
 	busy: boolean;
 	onSwitch: () => void;
 	onDelete: () => void;
+	onEarlier: () => void;
 }) {
 	const {t} = useLingui();
 	const empty = summary.updated_at === null;
@@ -100,6 +102,15 @@ const SlotCard = observer(function SlotCard({
 				>
 					{t`Delete`}
 				</Button>
+				<Button
+					variant="secondary"
+					small={true}
+					disabled={busy}
+					onClick={onEarlier}
+					data-flx="user.catnip-cafe-tab.button.earlier-saves"
+				>
+					{t`Earlier saves`}
+				</Button>
 			</div>
 		</div>
 	);
@@ -109,6 +120,7 @@ const CatnipCafeTab: React.FC = observer(() => {
 	const {t} = useLingui();
 	const [slots, setSlots] = useState<SlotsInfo | null>(null);
 	const [busy, setBusy] = useState(false);
+	const [earlier, setEarlier] = useState<{slot: number; saves: Array<EarlierSave>} | null>(null);
 
 	const refresh = useCallback(async () => {
 		try {
@@ -136,6 +148,35 @@ const CatnipCafeTab: React.FC = observer(() => {
 
 	const switchTo = (slot: number) => void run(() => Cafe.switchSlot(slot), t`Now playing slot ${slot}.`);
 
+	const showEarlier = async (slot: number) => {
+		if (earlier?.slot === slot) {
+			setEarlier(null);
+			return;
+		}
+		try {
+			setEarlier({slot, saves: await Cafe.listEarlierSaves(slot)});
+		} catch {
+			ToastCommands.error(t`Couldn't load your café saves.`);
+		}
+	};
+
+	const confirmRestore = (slot: number, save: EarlierSave) => {
+		ModalCommands.push(
+			modal(() => (
+				<ConfirmModal
+					title={t`Go back to this save?`}
+					description={t`Slot ${slot} goes back to how it was then, with ${formatPurrs(save.purrs)} purrs in total. How it is now is kept as an earlier save.`}
+					primaryText={t`Restore`}
+					onPrimary={async () => {
+						await run(() => Cafe.restoreEarlierSave(slot, save.saved_at), t`Slot ${slot} restored.`);
+						setEarlier(null);
+					}}
+					data-flx="user.catnip-cafe-tab.confirm-modal.restore"
+				/>
+			)),
+		);
+	};
+
 	const confirmDelete = (slot: number, active: boolean) => {
 		ModalCommands.push(
 			modal(() => (
@@ -143,12 +184,15 @@ const CatnipCafeTab: React.FC = observer(() => {
 					title={t`Delete slot ${slot}?`}
 					description={
 						active
-							? t`This erases everything in slot ${slot}, the one you're playing, and starts it over as a new café. It can't be undone.`
-							: t`This erases everything in slot ${slot}. It can't be undone.`
+							? t`This erases everything in slot ${slot}, the one you're playing, and starts it over as a new café. For a while you can still bring it back from its earlier saves.`
+							: t`This erases everything in slot ${slot}. For a while you can still bring it back from its earlier saves.`
 					}
 					primaryText={t`Delete`}
 					primaryVariant="danger"
-					onPrimary={() => run(() => Cafe.deleteSlot(slot), t`Slot ${slot} deleted.`)}
+					onPrimary={async () => {
+						await run(() => Cafe.deleteSlot(slot), t`Slot ${slot} deleted.`);
+						setEarlier(null);
+					}}
 					data-flx="user.catnip-cafe-tab.confirm-modal.delete-slot"
 				/>
 			)),
@@ -271,9 +315,37 @@ const CatnipCafeTab: React.FC = observer(() => {
 									busy={busy}
 									onSwitch={() => switchTo(summary.slot)}
 									onDelete={() => confirmDelete(summary.slot, active)}
+									onEarlier={() => void showEarlier(summary.slot)}
 								/>
 							);
 						})}
+					</div>
+				)}
+				{earlier && (
+					<div className={styles.earlier} data-flx="user.catnip-cafe-tab.earlier-saves">
+						<h3 className={styles.volumeLabel}>{t`Earlier saves of slot ${earlier.slot}`}</h3>
+						{earlier.saves.length === 0 && (
+							<p className={styles.slotEmpty}>
+								<Trans>None yet. One is kept about every hour while you play.</Trans>
+							</p>
+						)}
+						{earlier.saves.map((save) => (
+							<div key={save.saved_at} className={styles.earlierRow}>
+								<span>
+									{new Date(save.saved_at).toLocaleString()} · {t`🐾 ${formatPurrs(save.purrs)} purrs in total`} ·{' '}
+									{t`🐈 ${save.lives} Lives`}
+								</span>
+								<Button
+									variant="secondary"
+									small={true}
+									disabled={busy}
+									onClick={() => confirmRestore(earlier.slot, save)}
+									data-flx="user.catnip-cafe-tab.button.restore"
+								>
+									{t`Restore`}
+								</Button>
+							</div>
+						))}
 					</div>
 				)}
 			</SettingsSection>

@@ -3,9 +3,10 @@
 // Sparkcord Catnip Café: the game state and rules. The game runs while its page is open;
 // time away (page closed, or another device) earns at a reduced rate when you come back,
 // while the garden keeps growing and resident cats keep bonding in real time.
-// Progress is saved to the server (every 30 s while playing, and when leaving the page).
-// Each save names the version it builds on; if another tab or device saved since, the server
-// refuses it and this café switches to that newer progress instead of overwriting it.
+// Progress is saved to the server (every 15 s while playing, moments after buying something,
+// and when leaving the page), and to this device every few seconds (CafeBackup). Each save
+// names the version it builds on; if another tab or device saved since, the server refuses it
+// and CafeSync decides which of the two to keep.
 
 import {
 	ACHIEVEMENT_BONUS,
@@ -19,8 +20,10 @@ import {
 	UPGRADES,
 	type UpgradeDef,
 } from '@app/features/catnip_cafe/CafeData';
+import {type CafeBackup, clearBackup, readBackup, writeBackup} from '@app/features/catnip_cafe/CafeBackup';
 import {formatPurrs} from '@app/features/catnip_cafe/CafeFormat';
 import {cafeSound} from '@app/features/catnip_cafe/CafeSound';
+import {chooseProgress} from '@app/features/catnip_cafe/CafeSync';
 import {
 	ADOPTION_BASE_COST,
 	ADOPTION_COST_GROWTH,
@@ -71,7 +74,16 @@ import {makeAutoObservable, runInAction} from 'mobx';
 
 const SAVE_VERSION = 2;
 const TICK_MS = 100;
-const SAVE_EVERY_MS = 30_000;
+const SAVE_EVERY_MS = 15_000;
+/** After buying, claiming and the like, the next save comes this soon after the last one. */
+const SAVE_SOON_MS = 5_000;
+const BACKUP_EVERY_MS = 3_000;
+/** Waits after 1, 2, 3… failed saves in a row (or tries to load), then the last one each time. */
+const RETRY_MS = [5_000, 10_000, 20_000, 30_000];
+/** The most the server accepts; also keeps numbers from becoming Infinity, which can't be saved. */
+const MAX_PURRS = 1e300;
+/** "Picked up progress from elsewhere" is said at most this often. */
+const PICKED_UP_NOTICE_MS = 5 * 60_000;
 /** Gaps longer than this count as time away (reduced rate) rather than play. */
 const ACTIVE_GAP_MS = 60_000;
 /** Time away shorter than this gets a small note instead of the welcome-back card. */
@@ -129,6 +141,8 @@ interface SaveData {
 	perks: Array<string>;
 	lifeStartedAt: number;
 	savedAt: number;
+	/** The running copy of the game that wrote this save. */
+	copy: string;
 	buff: Buff | null;
 	// --- version 2 ---
 	cats: Array<CafeCatData>;
@@ -180,7 +194,14 @@ export interface Notice {
 interface SaveResponse {
 	save: string | null;
 	updated_at: number | null;
-	slot?: number;
+	slot: number;
+	reset_at?: number | null;
+}
+
+export interface EarlierSave {
+	saved_at: number;
+	purrs: number;
+	lives: number;
 }
 
 export interface SlotSummary {
@@ -239,6 +260,7 @@ function emptySave(): SaveData {
 		perks: [],
 		lifeStartedAt: Date.now(),
 		savedAt: Date.now(),
+		copy: '',
 		buff: null,
 		cats: [],
 		residents: [],
@@ -282,10 +304,11 @@ function readCat(value: unknown): CafeCatData | null {
 	};
 }
 
-function readSave(raw: string | null): SaveData {
-	if (!raw) return emptySave();
+/** Null when the save can't be read. */
+function readSave(raw: string): SaveData | null {
 	try {
-		const parsed = JSON.parse(raw) as Record<string, unknown>;
+		const parsed: unknown = JSON.parse(raw);
+		if (!isObject(parsed)) return null;
 		const base = emptySave();
 		const stats = isObject(parsed.stats) ? parsed.stats : {};
 		const goals = isObject(parsed.goals) ? parsed.goals : {};
@@ -337,6 +360,7 @@ function readSave(raw: string | null): SaveData {
 			perks: strings(parsed.perks),
 			lifeStartedAt: num(parsed.lifeStartedAt, base.lifeStartedAt),
 			savedAt: num(parsed.savedAt, base.savedAt),
+			copy: typeof parsed.copy === 'string' ? parsed.copy : '',
 			buff,
 			cats,
 			residents: (Array.isArray(parsed.residents) ? parsed.residents : []).filter(
@@ -370,7 +394,7 @@ function readSave(raw: string | null): SaveData {
 			stats: statNumbers,
 		};
 	} catch {
-		return emptySave();
+		return null;
 	}
 }
 
@@ -423,11 +447,25 @@ class CafeEngine {
 	private lastTick = 0;
 	private lastSave = 0;
 	private dirty = false;
+	/** Something was bought, claimed or the like since the last save. */
+	private urgent = false;
+	private lastBackup = 0;
+	private pickedUpNoticeAt = 0;
+	/** Marks saves as written by this running copy of the game. */
+	private readonly copy = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+	/** Things the player did, and how many of them the server has. */
+	private actions = 0;
+	private syncedActions = 0;
+	private syncedLifetime = 0;
+	/** Saves that failed in a row; the page says so from the second one on. */
+	failedSaves = 0;
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private nextId = 1;
 	private loadPromise: Promise<void> | null = null;
 	/** The server's version (updated_at) of the save this café builds on; null when there is none. */
 	private version: number | null = null;
+	/** When the slot was last emptied or put back to an earlier save, from the server. */
+	private resetAt: number | null = null;
 	/** The save slot being played (1 to 3). */
 	slot = 1;
 	/** The save in flight, so saves never overlap (they would refuse each other). */
@@ -810,11 +848,18 @@ class CafeEngine {
 
 	// ----- actions -----
 
+	/** The player did something worth keeping: saves soon. */
+	private acted(): void {
+		this.actions += 1;
+		this.urgent = true;
+		this.dirty = true;
+	}
+
 	private earn(amount: number): void {
 		if (!(amount > 0) || !Number.isFinite(amount)) return;
-		this.state.purrs += amount;
-		this.state.lifetimeRun += amount;
-		this.state.lifetimeAll += amount;
+		this.state.purrs = Math.min(MAX_PURRS, this.state.purrs + amount);
+		this.state.lifetimeRun = Math.min(MAX_PURRS, this.state.lifetimeRun + amount);
+		this.state.lifetimeAll = Math.min(MAX_PURRS, this.state.lifetimeAll + amount);
 		this.progressGoal('earn', amount);
 		this.dirty = true;
 	}
@@ -860,6 +905,7 @@ class CafeEngine {
 		const value = this.petValue;
 		this.earn(value);
 		this.state.pets += 1;
+		this.actions += 1;
 		this.state.stats.biggestPet = Math.max(this.state.stats.biggestPet, value);
 		this.changeMood(0.35 + this.rhythm * 0.04);
 		this.progressGoal('pet', 1);
@@ -887,7 +933,7 @@ class CafeEngine {
 		if (this.state.purrs < cost) return;
 		this.state.purrs -= cost;
 		this.state.owned[helperId] = (this.state.owned[helperId] ?? 0) + amount;
-		this.dirty = true;
+		this.acted();
 		cafeSound.play('buy');
 		this.progressGoal('buy', amount);
 		this.checkAchievements();
@@ -898,7 +944,7 @@ class CafeEngine {
 		if (!upgrade || this.has(upgradeId) || this.state.purrs < upgrade.cost) return;
 		this.state.purrs -= upgrade.cost;
 		this.state.upgrades.push(upgradeId);
-		this.dirty = true;
+		this.acted();
 		cafeSound.play('upgrade');
 	}
 
@@ -906,7 +952,7 @@ class CafeEngine {
 		const perk = PERKS.find((p) => p.id === perkId);
 		if (!perk || this.hasPerk(perkId) || this.livesAvailable < perk.cost) return;
 		this.state.perks.push(perkId);
-		this.dirty = true;
+		this.acted();
 		cafeSound.play('upgrade');
 		void this.save();
 	}
@@ -935,7 +981,7 @@ class CafeEngine {
 		} else {
 			this.changeMood(this.treatMood(treat));
 		}
-		this.dirty = true;
+		this.acted();
 		this.checkAchievements();
 	}
 
@@ -946,7 +992,7 @@ class CafeEngine {
 		if (this.state.residents.length < this.residentSlots) this.state.residents.push(cat.id);
 		this.state.stats.catsAdopted += 1;
 		if (cat.rarity === 'legendary') this.state.stats.legendaryCats += 1;
-		this.dirty = true;
+		this.acted();
 		cafeSound.play('adopt');
 		const rarity = RARITY_BY_ID.get(cat.rarity)?.name ?? '';
 		const intro =
@@ -970,7 +1016,7 @@ class CafeEngine {
 		const index = this.state.residents.indexOf(catId);
 		if (index >= 0) this.state.residents.splice(index, 1);
 		else if (this.state.residents.length < this.residentSlots) this.state.residents.push(catId);
-		this.dirty = true;
+		this.acted();
 	}
 
 	/** Lets a cat go to a loving home elsewhere, for some catnip. */
@@ -985,7 +1031,7 @@ class CafeEngine {
 			this.state.outfit.coat = 'ginger';
 		}
 		this.notify(`${cat.name} went to a loving new home. You got ${catnip} catnip.`);
-		this.dirty = true;
+		this.acted();
 	}
 
 	renameCat(catId: number, name: string): void {
@@ -993,7 +1039,7 @@ class CafeEngine {
 		const trimmed = name.trim().slice(0, 40);
 		if (!cat || !trimmed) return;
 		cat.name = trimmed;
-		this.dirty = true;
+		this.acted();
 	}
 
 	private gainCatnip(amount: number): void {
@@ -1008,7 +1054,7 @@ class CafeEngine {
 		if (seed.research && !this.hasResearch(seed.research)) return;
 		plot.seed = seedId;
 		plot.plantedAt = Date.now();
-		this.dirty = true;
+		this.acted();
 	}
 
 	harvest(plotIndex: number, quiet = false): number {
@@ -1025,7 +1071,7 @@ class CafeEngine {
 		}
 		// Replant the same seed straight away.
 		plot.plantedAt = Date.now();
-		this.dirty = true;
+		this.acted();
 		if (!quiet) cafeSound.play('harvest');
 		this.checkAchievements();
 		return amount;
@@ -1044,7 +1090,7 @@ class CafeEngine {
 		if (!plot) return;
 		plot.seed = null;
 		plot.plantedAt = 0;
-		this.dirty = true;
+		this.acted();
 	}
 
 	buyPlot(): void {
@@ -1052,7 +1098,7 @@ class CafeEngine {
 		if (cost === null || this.state.purrs < cost) return;
 		this.state.purrs -= cost;
 		this.state.plots.push({seed: null, plantedAt: 0});
-		this.dirty = true;
+		this.acted();
 		cafeSound.play('buy');
 	}
 
@@ -1063,7 +1109,7 @@ class CafeEngine {
 		if (this.state.catnip < research.cost) return;
 		this.state.catnip -= research.cost;
 		this.state.research.push(researchId);
-		this.dirty = true;
+		this.acted();
 		cafeSound.play('upgrade');
 		this.checkAchievements();
 	}
@@ -1071,13 +1117,13 @@ class CafeEngine {
 	setOutfit(slot: OutfitSlot, outfitId: string | null): void {
 		if (outfitId !== null && !this.outfitUnlocked(outfitId)) return;
 		this.state.outfit[slot] = outfitId;
-		this.dirty = true;
+		this.acted();
 	}
 
 	setCoat(coatId: string): void {
 		if (!this.unlockedCoats.has(coatId)) return;
 		this.state.outfit.coat = coatId;
-		this.dirty = true;
+		this.acted();
 	}
 
 	// goals
@@ -1124,7 +1170,7 @@ class CafeEngine {
 		if (goal.reward === 'catnip') this.gainCatnip(GOAL_CATNIP_REWARD);
 		else this.state.treats[goal.reward] += goal.reward === 'cookie' ? 3 : 1;
 		cafeSound.play('upgrade');
-		this.dirty = true;
+		this.acted();
 		this.checkAchievements();
 	}
 
@@ -1138,7 +1184,7 @@ class CafeEngine {
 		this.state.treats.sardine += 1;
 		if (!this.addCat('chest')) this.gainCatnip(30);
 		this.notify(`Daily chest: a Golden Sardine and a new friend! Streak: ${this.state.streak} days.`);
-		this.dirty = true;
+		this.acted();
 		this.checkAchievements();
 	}
 
@@ -1151,7 +1197,7 @@ class CafeEngine {
 		const kind = options[Math.floor(Math.random() * options.length)];
 		goals.list[index] = {...goal, kind, target: goalTarget(kind, this.basePps), progress: 0};
 		goals.rerolled = true;
-		this.dirty = true;
+		this.acted();
 	}
 
 	/** Nine Lives: start over for Lives (a permanent bonus). */
@@ -1184,7 +1230,7 @@ class CafeEngine {
 		fresh.outfit = keep.outfit;
 		fresh.stats = keep.stats;
 		this.state = fresh;
-		this.dirty = true;
+		this.acted();
 		cafeSound.play('new-life');
 		this.notify(`You started a new life and gained ${gained} ${gained === 1 ? 'Life' : 'Lives'}.`);
 		this.checkAchievements();
@@ -1213,7 +1259,7 @@ class CafeEngine {
 			this.state.buff = {kind: 'frenzy', until: Date.now() + 15_000 * duration};
 			this.notify(`Petting frenzy! Pets ×${200 * this.luckyPower} for ${15 * duration} seconds.`);
 		}
-		this.dirty = true;
+		this.acted();
 		this.checkAchievements();
 	}
 
@@ -1227,7 +1273,7 @@ class CafeEngine {
 		this.progressGoal('mouse', 1);
 		cafeSound.play('mouse-catch');
 		this.notify(`Caught the mouse! +${formatPurrs(reward)} purrs, and the cat is pleased.`);
-		this.dirty = true;
+		this.acted();
 		this.checkAchievements();
 	}
 
@@ -1322,11 +1368,19 @@ class CafeEngine {
 			if (pps > this.state.stats.bestPps) this.state.stats.bestPps = pps;
 			this.checkAchievements();
 		}
-		// A hidden café doesn't autosave: it saved when it was hidden, and another tab or device
-		// may be playing meanwhile.
-		if (this.dirty && now - this.lastSave > SAVE_EVERY_MS && document.visibilityState !== 'hidden') {
-			void this.save();
-		}
+		if (this.dirty && now - this.lastBackup > BACKUP_EVERY_MS && document.visibilityState !== 'hidden') this.backup();
+		if (this.saveDue(now)) void this.save();
+	}
+
+	private saveDue(now: number): boolean {
+		if (!this.dirty || this.saving) return false;
+		const waited = now - this.lastSave;
+		// Also while hidden: the save made on hiding is the one that failed.
+		if (this.failedSaves > 0) return waited > RETRY_MS[Math.min(this.failedSaves, RETRY_MS.length) - 1];
+		// Otherwise a hidden café doesn't autosave: it saved when it was hidden, and another tab or
+		// device may be playing meanwhile.
+		if (document.visibilityState === 'hidden') return false;
+		return waited > (this.urgent ? SAVE_SOON_MS : SAVE_EVERY_MS);
 	}
 
 	/** Earnings for time away: a share of the base rate, capped. */
@@ -1355,9 +1409,10 @@ class CafeEngine {
 			this.reset();
 			this.ownerId = userId;
 		}
-		void this.load().then(() => {
-			if (this.ownerId !== userId) return;
-			if (this.timer !== null) return;
+		let stopped = false;
+		let retryTimer: ReturnType<typeof setTimeout> | null = null;
+		const begin = () => {
+			if (stopped || this.ownerId !== userId || this.timer !== null) return;
 			const now = Date.now();
 			this.now = now;
 			this.ensureGoals();
@@ -1368,14 +1423,38 @@ class CafeEngine {
 			this.tick();
 			this.lastTick = now;
 			this.timer = setInterval(() => this.tick(), TICK_MS);
-		});
+		};
+		const open = (tries: number) => {
+			const reopened = this.loaded;
+			const ready = this.load().then(async () => {
+				// Another device may have played since this café was last open here. Not waited on for
+				// long: without a connection you can still play.
+				if (reopened) await Promise.race([this.refresh(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+			});
+			ready.then(
+				() => runInAction(begin),
+				() => {
+					if (stopped || this.ownerId !== userId) return;
+					retryTimer = setTimeout(() => open(tries + 1), RETRY_MS[Math.min(tries, RETRY_MS.length - 1)]);
+				},
+			);
+		};
+		open(0);
 		const onVisibility = () => {
 			if (document.visibilityState === 'hidden') void this.save();
 			else void this.refresh();
 		};
+		// Closing the window can cut off a save on its way out; the copy on this device can't be.
+		const onLeave = () => this.backup();
 		document.addEventListener('visibilitychange', onVisibility);
+		window.addEventListener('pagehide', onLeave);
+		window.addEventListener('beforeunload', onLeave);
 		return () => {
+			stopped = true;
+			if (retryTimer !== null) clearTimeout(retryTimer);
 			document.removeEventListener('visibilitychange', onVisibility);
+			window.removeEventListener('pagehide', onLeave);
+			window.removeEventListener('beforeunload', onLeave);
 			if (this.timer !== null) clearInterval(this.timer);
 			this.timer = null;
 			this.lucky = null;
@@ -1385,25 +1464,77 @@ class CafeEngine {
 	}
 
 	load(): Promise<void> {
+		const owner = this.ownerId;
 		this.loadPromise ??= (async () => {
 			try {
 				const response = await http.get<SaveResponse>('/sparkcord/catgame/save');
+				if (this.ownerId !== owner) return;
 				runInAction(() => {
-					this.state = readSave(response.body?.save ?? null);
-					this.version = response.body?.updated_at ?? null;
-					this.slot = response.body?.slot ?? 1;
+					this.open(response.body);
 					this.loaded = true;
+					this.loadFailed = false;
 				});
 			} catch (error) {
 				console.warn('[cafe] loading the save failed', error);
-				runInAction(() => {
-					this.loadFailed = true;
-				});
-				this.loadPromise = null;
+				if (this.ownerId === owner) {
+					runInAction(() => {
+						this.loadFailed = true;
+					});
+					this.loadPromise = null;
+				}
 				throw error;
 			}
 		})();
 		return this.loadPromise;
+	}
+
+	/**
+	 * Takes a slot as the server has it, or this device's copy of it when that has progress the
+	 * server never got. Throws when the save can't be read, so it isn't replaced by an empty café.
+	 */
+	private open(response: SaveResponse, useBackup = true): void {
+		const {save: raw, updated_at: version, slot} = response;
+		const resetAt = response.reset_at ?? null;
+		const save = raw ? readSave(raw) : null;
+		const backup = useBackup && this.ownerId ? readBackup(this.ownerId, slot) : null;
+		const kept = backup && chooseProgress(backup, {save, version, resetAt}) === 'local' ? readSave(backup.save) : null;
+		if (raw && !save && !kept) throw new Error('The café save cannot be read');
+		this.state = kept ?? save ?? emptySave();
+		this.version = version;
+		this.resetAt = resetAt;
+		this.slot = slot;
+		this.actions = kept && backup ? backup.unsavedActions : 0;
+		this.syncedActions = 0;
+		this.syncedLifetime = save?.lifetimeAll ?? 0;
+		this.dirty = kept !== null;
+		this.urgent = this.dirty;
+		this.failedSaves = 0;
+	}
+
+	private stamp(): void {
+		this.state.savedAt = Date.now();
+		this.state.copy = this.copy;
+		this.state.v = SAVE_VERSION;
+	}
+
+	private progressHere(): Omit<CafeBackup, 'save'> {
+		return {
+			copy: this.copy,
+			savedAt: this.state.savedAt,
+			lifetimeAll: this.state.lifetimeAll,
+			version: this.version,
+			resetAt: this.resetAt,
+			unsavedActions: this.actions - this.syncedActions,
+			syncedLifetime: this.syncedLifetime,
+		};
+	}
+
+	/** Writes the copy on this device, right away. */
+	private backup(): void {
+		if (!this.loaded || !this.ownerId || !this.dirty) return;
+		this.lastBackup = Date.now();
+		this.stamp();
+		writeBackup(this.ownerId, this.slot, {...this.progressHere(), save: JSON.stringify(this.state)});
 	}
 
 	save(): Promise<void> {
@@ -1412,6 +1543,8 @@ class CafeEngine {
 			if (this.saving) await this.saving.catch(() => undefined);
 			await this.saveNow();
 		};
+		// Not left to the wait above: the window may be closing.
+		this.backup();
 		const next = run().finally(() => {
 			if (this.saving === next) this.saving = null;
 		});
@@ -1419,36 +1552,56 @@ class CafeEngine {
 		return next;
 	}
 
-	private async saveNow(): Promise<void> {
+	private async saveNow(overrule = false): Promise<void> {
 		if (!this.loaded) return;
 		const owner = this.ownerId;
 		const slot = this.slot;
+		const actions = this.actions;
+		const lifetime = this.state.lifetimeAll;
 		this.lastSave = Date.now();
 		this.dirty = false;
-		this.state.savedAt = Date.now();
-		this.state.v = SAVE_VERSION;
+		this.urgent = false;
+		this.stamp();
 		try {
 			const response = await http.put<{updated_at: number | null}>('/sparkcord/catgame/save', {
 				body: {
 					save: JSON.stringify(this.state),
-					lifetime_purrs: this.state.lifetimeAll,
+					lifetime_purrs: lifetime,
 					lives: this.state.livesEarned,
 					slot,
 					base_updated_at: this.version,
+					// This one replaces progress made elsewhere; the server keeps that as an earlier save.
+					keep_previous: overrule || undefined,
 				},
 			});
 			if (this.ownerId !== owner || this.slot !== slot) return;
-			const updatedAt = response.body?.updated_at;
-			if (typeof updatedAt === 'number') this.version = updatedAt;
+			runInAction(() => {
+				const updatedAt = response.body?.updated_at;
+				if (typeof updatedAt === 'number') this.version = updatedAt;
+				this.syncedActions = actions;
+				this.syncedLifetime = lifetime;
+				this.failedSaves = 0;
+			});
 		} catch (error) {
 			if (this.ownerId !== owner || this.slot !== slot) return;
-			if (error instanceof HttpError && error.status === 409) {
-				const body = error.body as {save?: string | null; updated_at?: number | null} | undefined;
-				this.adoptSave(body?.save ?? null, body?.updated_at ?? null, slot);
+			if (error instanceof HttpError && error.status === 409 && !overrule) {
+				const body = error.body as Partial<SaveResponse> | undefined;
+				const keep = runInAction(() =>
+					this.settle({
+						save: body?.save ?? null,
+						updated_at: body?.updated_at ?? null,
+						reset_at: body?.reset_at ?? null,
+						slot,
+					}),
+				);
+				if (keep) await this.saveNow(true);
 				return;
 			}
 			console.warn('[cafe] saving failed', error);
-			this.dirty = true;
+			runInAction(() => {
+				this.dirty = true;
+				this.failedSaves += 1;
+			});
 		}
 	}
 
@@ -1460,28 +1613,48 @@ class CafeEngine {
 		if (!this.loaded) return;
 		const owner = this.ownerId;
 		try {
-			const response = await http.get<SaveResponse>('/sparkcord/catgame/save');
-			const updatedAt = response.body?.updated_at ?? null;
-			const slot = response.body?.slot ?? 1;
-			if (this.ownerId !== owner || !this.loaded) return;
-			// A save of our own may have landed while this was asked.
+			// The save made on hiding may still be under way; asking before it lands gets the old one.
 			if (this.saving) await this.saving.catch(() => undefined);
-			if (this.ownerId !== owner || (slot === this.slot && updatedAt === this.version)) return;
-			const switched = slot !== this.slot;
-			this.adoptSave(response.body?.save ?? null, updatedAt, slot);
-			if (switched) this.notify(`Switched to save slot ${slot}, as chosen on another device.`);
+			const before = this.version;
+			const response = await http.get<SaveResponse>('/sparkcord/catgame/save');
+			const {slot, updated_at: updatedAt} = response.body;
+			if (this.saving) await this.saving.catch(() => undefined);
+			// Saved again while asking, so the answer is out of date.
+			if (this.ownerId !== owner || !this.loaded || this.version !== before) return;
+			if (slot !== this.slot) {
+				if (this.actions > this.syncedActions) await this.save();
+				if (this.ownerId !== owner) return;
+				runInAction(() => this.switchTo(response.body));
+				this.notify(`Switched to save slot ${slot}, as chosen on another device.`);
+				return;
+			}
+			if (updatedAt === this.version) return;
+			if (runInAction(() => this.settle(response.body))) await this.save();
 		} catch (error) {
 			console.warn('[cafe] checking for newer progress failed', error);
 		}
 	}
 
-	/** Switches to the newer save another tab or device stored; time since counts as away. */
-	private adoptSave(save: string | null, updatedAt: number | null, slot: number, quiet = false): void {
-		const sameSlot = slot === this.slot;
-		this.state = readSave(save);
-		this.version = updatedAt;
-		this.slot = slot;
-		this.dirty = false;
+	/** The server has another save than the one built on: true to keep playing (and save) this one. */
+	private settle(response: SaveResponse): boolean {
+		const save = response.save ? readSave(response.save) : null;
+		const server = {save, version: response.updated_at, resetAt: response.reset_at ?? null};
+		if (chooseProgress(this.progressHere(), server) === 'local') {
+			this.version = server.version;
+			this.dirty = true;
+			return true;
+		}
+		this.switchTo(response, false);
+		if (Date.now() - this.pickedUpNoticeAt > PICKED_UP_NOTICE_MS) {
+			this.pickedUpNoticeAt = Date.now();
+			this.notify('Picked up the progress you made in another tab or on another device.');
+		}
+		return false;
+	}
+
+	/** Plays on from another save; the time since it was made counts as away. */
+	private switchTo(response: SaveResponse, useBackup = true): void {
+		this.open(response, useBackup);
 		this.rhythm = 0;
 		this.lucky = null;
 		this.mouse = null;
@@ -1495,7 +1668,6 @@ class CafeEngine {
 			this.tick();
 			this.lastTick = now;
 		}
-		if (!quiet && sameSlot) this.notify('Picked up the progress you made in another tab or on another device.');
 	}
 
 	// ----- save slots -----
@@ -1510,20 +1682,39 @@ class CafeEngine {
 	async switchSlot(slot: number): Promise<SlotsInfo> {
 		if (this.loaded) await this.save();
 		const response = await http.put<SlotsInfo>('/sparkcord/catgame/slots/active', {body: {slot}});
-		if (this.loaded) {
-			const save = await http.get<SaveResponse>('/sparkcord/catgame/save', {query: {slot: String(slot)}});
-			runInAction(() => this.adoptSave(save.body?.save ?? null, save.body?.updated_at ?? null, slot, true));
-		}
+		if (this.loaded) await this.reopen(slot);
 		return response.body;
+	}
+
+	/** Loads a slot again as the server has it now, and plays it. */
+	private async reopen(slot: number, useBackup = true): Promise<void> {
+		const response = await http.get<SaveResponse>('/sparkcord/catgame/save', {query: {slot: String(slot)}});
+		runInAction(() => this.switchTo(response.body, useBackup));
 	}
 
 	/** Empties a save slot; when it's the one being played, the café starts over in it. */
 	async deleteSlot(slot: number): Promise<SlotsInfo> {
 		if (this.saving) await this.saving.catch(() => undefined);
 		await http.delete('/sparkcord/catgame/save', {query: {slot: String(slot)}});
-		if (this.loaded && slot === this.slot) {
-			runInAction(() => this.adoptSave(null, null, slot, true));
-		}
+		if (this.ownerId) clearBackup(this.ownerId, slot);
+		if (this.loaded && slot === this.slot) await this.reopen(slot, false);
+		return this.listSlots();
+	}
+
+	/** Earlier saves of a slot the server kept, newest first. */
+	async listEarlierSaves(slot: number): Promise<Array<EarlierSave>> {
+		const response = await http.get<{saves: Array<EarlierSave>}>('/sparkcord/catgame/earlier', {
+			query: {slot: String(slot)},
+		});
+		return response.body.saves;
+	}
+
+	/** Puts a slot back to an earlier save (the current one is kept as an earlier save too). */
+	async restoreEarlierSave(slot: number, savedAt: number): Promise<SlotsInfo> {
+		if (this.loaded && slot === this.slot) await this.save();
+		await http.post('/sparkcord/catgame/earlier/restore', {body: {slot, saved_at: savedAt}});
+		if (this.ownerId) clearBackup(this.ownerId, slot);
+		if (this.loaded && slot === this.slot) await this.reopen(slot, false);
 		return this.listSlots();
 	}
 
@@ -1536,7 +1727,14 @@ class CafeEngine {
 		this.loadFailed = false;
 		this.loadPromise = null;
 		this.version = null;
+		this.resetAt = null;
 		this.slot = 1;
+		this.dirty = false;
+		this.urgent = false;
+		this.failedSaves = 0;
+		this.actions = 0;
+		this.syncedActions = 0;
+		this.syncedLifetime = 0;
 		this.welcome = null;
 		this.rhythm = 0;
 	}
