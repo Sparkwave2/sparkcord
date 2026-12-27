@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
 	Sparkcord download page. Serve this folder at https://watermelon.quest/sparkcord/
-	together with latest.json and the zip it names (desktop.sh --package makes all three).
-	The page reads latest.json, so a new release only needs the new zip and latest.json.
+	together with latest.json and the files it names (desktop.sh --package makes them all).
+	The page reads latest.json, so a new release only needs the new downloads and latest.json.
 -->
 <html lang="en">
 	<head>
@@ -46,12 +46,17 @@
 				margin: 0 0 4px;
 				font-size: 1.75rem;
 			}
+			h2 {
+				margin: 16px 0 4px;
+				font-size: 1rem;
+			}
 			p {
 				margin: 0 0 16px;
 				color: var(--muted);
 			}
 			.button {
 				display: block;
+				margin-top: 12px;
 				padding: 14px 18px;
 				border-radius: 12px;
 				background: var(--accent);
@@ -90,16 +95,27 @@
 	<body>
 		<main>
 			<h1>Sparkcord</h1>
-			<p>The desktop app for Windows.</p>
-			<a id="download" class="button" href="#" aria-disabled="true">Loading…</a>
-			<p id="meta" class="meta"></p>
+			<p>The desktop app for Windows and Linux.</p>
+			<div id="downloads"><a class="button" href="#" aria-disabled="true">Loading…</a></div>
 			<p id="notes" class="meta"></p>
 			<hr />
+			<h2>Windows</h2>
 			<ol>
 				<li>Download the zip and unpack it anywhere, for example your Documents folder.</li>
 				<li>Open the <strong>Sparkcord</strong> folder and run <strong>Sparkcord.exe</strong>.</li>
 				<li>To update later, unpack the new zip over the old folder. Your login is kept.</li>
 			</ol>
+			<h2>Linux</h2>
+			<ol>
+				<li>Download the AppImage and put it where you want to keep it.</li>
+				<li>Allow it to run: in its properties, turn on <strong>Executable</strong> (or run <code>chmod +x</code> on it).</li>
+				<li>Open it. It adds Sparkcord to the app menu by itself.</li>
+				<li>To update later, replace the file with the new one. Your login is kept.</li>
+			</ol>
+			<p class="meta">
+				Prefer a normal install? Unpack the tar.gz and run <strong>install.sh</strong> from the
+				<strong>Sparkcord</strong> folder. It installs for your user only.
+			</p>
 			<p class="meta">
 				No install needed? Use Sparkcord in your browser at
 				<a href="https://sparkcord.watermelon.quest">sparkcord.watermelon.quest</a>.
@@ -107,30 +123,44 @@
 		</main>
 		<script>
 			(async () => {
-				const button = document.getElementById('download');
-				const meta = document.getElementById('meta');
+				const downloads = document.getElementById('downloads');
 				try {
 					const response = await fetch('latest.json', {cache: 'no-store'});
 					if (!response.ok) throw new Error(String(response.status));
 					const latest = await response.json();
-					const file = latest.windows && latest.windows.file;
-					if (!file) throw new Error('no file');
-					button.href = encodeURIComponent(file);
-					button.textContent = 'Download Sparkcord ' + latest.version + ' for Windows';
-					button.removeAttribute('aria-disabled');
-					const megabytes = latest.windows.size ? Math.round(latest.windows.size / 1048576) + ' MB' : '';
-					meta.textContent = [megabytes, latest.date].filter(Boolean).join(' · ');
-					if (latest.windows.sha256) {
-						const line = document.createElement('div');
-						line.append('SHA-256: ');
-						const code = document.createElement('code');
-						code.textContent = latest.windows.sha256;
-						line.append(code);
-						meta.append(line);
+					const offers = [
+						['Windows', latest.windows],
+						['Linux (AppImage)', latest.linuxAppImage],
+						['Linux (tar.gz)', latest.linux],
+					].filter(([, offer]) => offer && offer.file);
+					if (offers.length === 0) throw new Error('no file');
+					// The visitor's own system goes first.
+					if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
+						offers.sort(([a], [b]) => Number(b.startsWith('Linux')) - Number(a.startsWith('Linux')));
+					}
+					downloads.replaceChildren();
+					for (const [system, offer] of offers) {
+						const button = document.createElement('a');
+						button.className = 'button';
+						button.href = encodeURIComponent(offer.file);
+						button.textContent = 'Download Sparkcord ' + latest.version + ' for ' + system;
+						const meta = document.createElement('p');
+						meta.className = 'meta';
+						const megabytes = offer.size ? Math.round(offer.size / 1048576) + ' MB' : '';
+						meta.textContent = [megabytes, latest.date].filter(Boolean).join(' · ');
+						if (offer.sha256) {
+							const line = document.createElement('div');
+							line.append('SHA-256: ');
+							const code = document.createElement('code');
+							code.textContent = offer.sha256;
+							line.append(code);
+							meta.append(line);
+						}
+						downloads.append(button, meta);
 					}
 					if (latest.notes) document.getElementById('notes').textContent = latest.notes;
 				} catch {
-					button.textContent = 'Download is not available right now';
+					downloads.firstElementChild.textContent = 'Download is not available right now';
 				}
 			})();
 		</script>

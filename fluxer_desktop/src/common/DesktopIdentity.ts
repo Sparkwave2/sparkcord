@@ -20,7 +20,7 @@ const LINUX_DESKTOP_ENTRY_IDS: Record<BuildChannel, string> = {
 const LEGACY_LINUX_DESKTOP_ENTRY_IDS: Record<BuildChannel, string> = {
 	stable: 'fluxer',
 	canary: 'fluxer-canary',
-	development: 'fluxer-development',
+	development: 'sparkcord',
 };
 const LINUX_PORTAL_SESSION_TOKENS: Record<BuildChannel, string> = {
 	stable: 'fluxer_global_shortcuts',

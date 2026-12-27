@@ -4,6 +4,7 @@ const {EventEmitter} = require('node:events');
 const {existsSync, readdirSync, readFileSync} = require('node:fs');
 const {join, sep} = require('node:path');
 const {createNativeLoadError, loadNativeBinding} = require('./loader-diagnostics.cjs');
+const {PulseAudioBridge, PulseDirectCapture, pulseAudioPlaysSound} = require('./pulse.cjs');
 const MODULE_NAME = '@fluxer/linux-audio-capture';
 const SKIP_NATIVE_PROBE_ENV = 'FLUXER_LINUX_AUDIO_CAPTURE_SKIP_NATIVE_PROBE';
 
@@ -30,29 +31,49 @@ function nativeFileName() {
 
 let binding;
 
-try {
-	const nativeRoot = resolveNativeRoot();
-	const nativePath = join(nativeRoot, nativeFileName());
-	const loadedNative = loadNativeBinding({
-		moduleName: MODULE_NAME,
-		nativePath,
-		nativeRoot,
-		packageDir: __dirname,
-		skipNativeProbeEnv: SKIP_NATIVE_PROBE_ENV,
-	});
-	if (loadedNative.loadError) {
-		throw loadedNative.loadError;
+// Sparkcord: with real PulseAudio the PipeWire module isn't needed, and a system without
+// PipeWire's library can't even load it.
+const usePulseAudio =
+	process.platform === 'linux' &&
+	(process.env.SPARKCORD_AUDIO_BACKEND === 'pulseaudio' ||
+		(process.env.SPARKCORD_AUDIO_BACKEND !== 'pipewire' && pulseAudioPlaysSound()));
+
+if (usePulseAudio) {
+	binding = {
+		AudioBridge: PulseAudioBridge,
+		DirectAudioCapture: PulseDirectCapture,
+		pipeWireAvailable: () => false,
+		audioBackend: () => 'pulseaudio',
+	};
+} else {
+	binding = loadPipeWireBinding();
+}
+
+function loadPipeWireBinding() {
+	try {
+		const nativeRoot = resolveNativeRoot();
+		const nativePath = join(nativeRoot, nativeFileName());
+		const loadedNative = loadNativeBinding({
+			moduleName: MODULE_NAME,
+			nativePath,
+			nativeRoot,
+			packageDir: __dirname,
+			skipNativeProbeEnv: SKIP_NATIVE_PROBE_ENV,
+		});
+		if (loadedNative.loadError) {
+			throw loadedNative.loadError;
+		}
+		return loadedNative.binding;
+	} catch (error) {
+		throw createNativeLoadError({
+			moduleName: MODULE_NAME,
+			nativeRoot: resolveNativeRoot(),
+			packageDir: __dirname,
+			reason: 'native loader threw before binding load completed',
+			cause: error,
+			skipNativeProbeEnv: SKIP_NATIVE_PROBE_ENV,
+		});
 	}
-	binding = loadedNative.binding;
-} catch (error) {
-	throw createNativeLoadError({
-		moduleName: MODULE_NAME,
-		nativeRoot: resolveNativeRoot(),
-		packageDir: __dirname,
-		reason: 'native loader threw before binding load completed',
-		cause: error,
-		skipNativeProbeEnv: SKIP_NATIVE_PROBE_ENV,
-	});
 }
 
 function normalizeRoutingRule(rule) {

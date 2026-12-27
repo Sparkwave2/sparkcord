@@ -17,6 +17,7 @@
 		"index.js",
 		"index.d.ts",
 		"loader-diagnostics.cjs",
+		"pulse.cjs",
 		"linux-audio-capture.linux-x64-gnu.node",
 		"linux-audio-capture.linux-arm64-gnu.node"
 	]

@@ -27,7 +27,7 @@ export interface NativeAudioFrame {
 
 export declare function pipeWireAvailable(): boolean;
 
-export declare function audioBackend(): 'pipewire' | 'none';
+export declare function audioBackend(): 'pipewire' | 'pulseaudio' | 'none';
 
 export declare class AudioBridge {
 	constructor();
@@ -38,7 +38,7 @@ export declare class AudioBridge {
 
 	release(): void;
 
-	backend(): 'pipewire' | 'none';
+	backend(): 'pipewire' | 'pulseaudio' | 'none';
 }
 
 export declare class DirectAudioCapture {

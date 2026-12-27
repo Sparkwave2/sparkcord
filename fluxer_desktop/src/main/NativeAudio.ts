@@ -113,7 +113,7 @@ interface LinuxRoutingRule extends VirtmicLinkOptions {
 
 interface LinuxNativeAudioModule {
 	pipeWireAvailable: () => boolean;
-	audioBackend?: () => 'pipewire' | 'none';
+	audioBackend?: () => 'pipewire' | 'pulseaudio' | 'none';
 	ProcessLoopback: new (
 		target:
 			| number
@@ -374,9 +374,8 @@ function loadNativeAudioAddon(): NativeAddonLoadResult {
 				};
 				return cachedLoadResult;
 			}
-			const pipewireAvailable = addon.pipeWireAvailable();
-			const backend = addon.audioBackend?.() ?? (pipewireAvailable ? 'pipewire' : 'none');
-			if (!pipewireAvailable || backend !== 'pipewire') {
+			const backend = addon.audioBackend?.() ?? (addon.pipeWireAvailable() ? 'pipewire' : 'none');
+			if (backend === 'none') {
 				cachedLoadResult = {
 					platform: process.platform,
 					availability: {
@@ -392,7 +391,7 @@ function loadNativeAudioAddon(): NativeAddonLoadResult {
 				addon,
 				availability: {
 					available: true,
-					backend: 'linux-pipewire',
+					backend: backend === 'pulseaudio' ? 'linux-pulseaudio' : 'linux-pipewire',
 					capabilities: {
 						process: true,
 						system: true,

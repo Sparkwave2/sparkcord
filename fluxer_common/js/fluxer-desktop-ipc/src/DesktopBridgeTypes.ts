@@ -194,7 +194,7 @@ export type MediaAccessStatus = 'granted' | 'denied' | 'not-determined' | 'restr
 
 export type InputMonitoringPermissionStatus = 'granted' | 'denied' | 'not-determined' | 'unsupported';
 
-export type VirtmicBackend = 'pipewire';
+export type VirtmicBackend = 'pipewire' | 'pulseaudio';
 
 export type VirtmicNode = Record<string, string>;
 
@@ -205,7 +205,7 @@ export interface VirtmicLinkOptions {
 	workaround?: boolean;
 }
 
-export type NativeAudioBackend = 'macos-sck' | 'windows-wasapi-loopback' | 'linux-pipewire';
+export type NativeAudioBackend = 'macos-sck' | 'windows-wasapi-loopback' | 'linux-pipewire' | 'linux-pulseaudio';
 
 export interface NativeAudioAvailability {
 	available: boolean;

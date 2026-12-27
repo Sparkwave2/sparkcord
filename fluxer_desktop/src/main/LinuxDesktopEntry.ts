@@ -22,6 +22,7 @@ import {
 	readDesktopEntryValue,
 	setDesktopEntryValue,
 } from '@electron/main/DesktopEntryText';
+import {isRunningFromAppImage} from '@electron/main/AppImageUpdate';
 import {isDirectMessagesAvailable, onDirectMessagesAvailabilityChange, TASK_ARG_PREFIX} from '@electron/main/JumpList';
 import {getStableLinuxLaunchPath} from '@electron/main/LinuxLaunchPath';
 import {isFlatpakRuntime} from '@electron/main/LinuxSandbox';
@@ -393,7 +394,8 @@ export function ensureLinuxDesktopEntry(): void {
 		registerProtocolClient();
 		return;
 	}
-	if (IS_OFFLINE_BUILD || process.env.FLUXER_DISABLE_DESKTOP_FILE === '1') {
+	// Sparkcord: an AppImage has no installer to add the menu entry, so the app does it.
+	if ((IS_OFFLINE_BUILD && !isRunningFromAppImage()) || process.env.FLUXER_DISABLE_DESKTOP_FILE === '1') {
 		logger.debug('Skipping .desktop entry management; the package installs its own entry');
 		if (findSystemDesktopEntry() !== null) registerProtocolClient();
 		return;

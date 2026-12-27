@@ -19,7 +19,7 @@ const requireModule = createRequire(import.meta.url);
 interface AudioBridgeInstance {
 	inventory: (fields?: ReadonlyArray<string> | null) => Array<VirtmicNode>;
 	release: () => void;
-	backend?: () => 'pipewire' | 'none';
+	backend?: () => 'pipewire' | 'pulseaudio' | 'none';
 }
 
 interface AudioBridgeCtor {
@@ -29,7 +29,7 @@ interface AudioBridgeCtor {
 interface AudioCaptureModule {
 	AudioBridge: AudioBridgeCtor;
 	pipeWireAvailable: () => boolean;
-	audioBackend?: () => 'pipewire' | 'none';
+	audioBackend?: () => 'pipewire' | 'pulseaudio' | 'none';
 }
 
 interface LoadResult {
@@ -98,19 +98,19 @@ function loadAddon(): LoadResult {
 		cachedLoad = unavailable('load-failed');
 		return cachedLoad;
 	}
-	let pipewireReachable = false;
+	let backend: 'pipewire' | 'pulseaudio' | 'none' = 'none';
 	try {
-		pipewireReachable = mod.pipeWireAvailable();
+		backend = mod.audioBackend?.() ?? (mod.pipeWireAvailable() ? 'pipewire' : 'none');
 	} catch (error) {
 		logger.warn('linux-audio-capture daemon probe threw; per-app audio capture disabled', error);
 		cachedLoad = unavailable('load-failed');
 		return cachedLoad;
 	}
-	if (!pipewireReachable) {
+	if (backend === 'none') {
 		cachedLoad = unavailable('no-pipewire');
 		return cachedLoad;
 	}
-	cachedLoad = {mod, availability: {available: true, backend: 'pipewire'}};
+	cachedLoad = {mod, availability: {available: true, backend}};
 	return cachedLoad;
 }
 
